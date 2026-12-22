@@ -4654,21 +4654,21 @@ it. The interpreter's host has `m = 2^64`.
   value with the empty memory, every state of a run with no limit is such an end, or steps
   (`unbounded_of_values`).
 - **Safety with no limit.** Each theorem says that every state reached from the empty memory is a
-  value with the empty memory, or steps.
+  value with the empty memory, or steps. A program with no relaxed rule needs no hypothesis; one
+  with a relaxed rule has the `_pin` form, under `PinLaw` at every limit (§29).
 
-  | program | theorem | hypothesis |
+  | program | no relaxed rule | with a relaxed rule, under `PinLaw` |
   |---|---|---|
-  | a closed `CDerives` program `e : F 1`; the value is `()` | `unbounded_safe` | none |
-  | a closed `CDerives` program `e : F A`, `A` persistent | `unbounded_safe_obs` | none |
-  | a checked `main : F A`, `A` persistent, with no externs and no relaxed rule | `checked_safe` | none |
-  | a `main` with externs that does not loop, run by `run_io` with no relaxed rule | `IORun.unbounded` | none |
-  | a `main` that runs until its input ends, observed at most `n` times, for every `n`; likewise | `IORun.loop_unbounded` | none |
-  | a closed `CDerivesP` program `e : F 1` | `unbounded_safe_pin` | `PinLaw` at every limit (§29) |
+  | a closed program `e : F 1` (`CDerives`, `CDerivesP`); the value is `()` | `unbounded_safe` | `unbounded_safe_pin` |
+  | a closed program `e : F A`, `A` persistent | `unbounded_safe_obs` | `unbounded_safe_obs_pin` |
+  | a checked `main : F A`, `A` persistent, with no externs | `checked_safe` | `checked_safe_pin` |
+  | a `main` with externs that does not loop, run by `run_io` | `IORun.unbounded` | `IORun.unbounded_pin` |
+  | a `main` that runs until its input ends, observed at most `n` times, for every `n` | `IORun.loop_unbounded` | `IORun.loop_unbounded_pin` |
 
-  The first, second and last are in `Core/Unbounded.lean`, `checked_safe` in
-  `Frontend/Check/Program.lean`, and the two `IORun` theorems in `Frontend/Check/Externs.lean`. In
-  those two the externs are their models, as in `IORun.every_run` (§13). `bcc trusted` names the
-  theorem for a program that uses `unbounded_fix`.
+  `unbounded_safe`, `unbounded_safe_pin` and `unbounded_safe_obs` are in `Core/Unbounded.lean`,
+  `unbounded_safe_obs_pin` in `Core/PinRuns.lean`, `checked_safe` and `checked_safe_pin` in
+  `Frontend/Check/Program.lean`, and the `IORun` theorems in `Frontend/Check/Externs.lean`, where
+  the externs are their models, as in `IORun.every_run` (§13). What `bcc trusted` names is in §29.
 - **Termination is not claimed.** A program using `unbounded_fix` may run forever. It is not div
   (§14) and no row or type says so: only the report does (§29, *The checker's derivation and the
   assurance report*).
@@ -4690,6 +4690,7 @@ inside the scope of the borrows its state holds. Its answer is typed as any borr
 | `corpus/async-workers-unbounded.bc` | tasks sharing a borrow, under a scheduler with no limit | `([63, 92], 155)` | `27 7 1` |
 | `corpus/async-events-unbounded.bc` | tasks each waiting for their own event; the loop sleeps until one arrives, inside three borrows | `BAC`, then `0` | `16 6 0` |
 | `corpus/async-start-children.bc` | tasks that ask the scheduler to start children | `[12, 3012, 9, 3011, 9, 3021, 6, 9, 3011, -3, 6]` | `52 21 0` |
+| `corpus/async-r1-unbounded.bc` | the relaxed lend R1 (§29) under a scheduler with no limit: each worker lends its own cell across its waits | `([42, 92], 134)`, under `PinLaw` | `25 6 1` |
 
 ### Recursive groups
 
@@ -6415,7 +6416,12 @@ the theorem for that program is the one for the machine with no limit, and it do
 termination.
 
 `bcc trusted` lists the same under `typing:`, each relaxed site with the schema of `PinLaw` it
-instantiates (`LendFrame` at its form).
+instantiates (`LendFrame` at its form). For a `main` run through `run_io` it names the run theorem
+at the checked wrapper: `IORun.every_run` or `IORun.loop_every_run`, or with a relaxed rule their
+`_pin` forms. For a `main` that uses `unbounded_fix` it names the theorem for the machine with no
+limit (§20) where that theorem's hypotheses hold of the program, a checked wrapper or a persistent
+result and no externs, in the `_pin` form where `main` uses a relaxed rule; otherwise it says that
+no theorem is stated.
 The programmer writes nothing.
 
 `bcc check --proved-only` refuses a `main` whose derivation uses a relaxed rule (#1125); one that
@@ -6423,8 +6429,7 @@ may not finish is not refused for that. The error is at the first relaxed rule i
 names each site's hypothesis with its research question (#1122): R1 rests on `PinLaw.lendFrame`
 (`LendFrame`, RQ1). No checked program rests on `HandlerLawN`: the checker emits
 no suspending-lend constant (`Const791`), and `fundamentalC_pin` reads no hypothesis but `PinLaw`,
-its handler and `reify` cases being Core's compatibility lemmas. `bcc trusted` cites Core's
-`IORun.every_run` and `IORun.loop_every_run` for `run_io`; they take no hypothesis.
+its handler and `reify` cases being Core's compatibility lemmas.
 `corpus/reject/proved-only-r1.bc` checks without the flag and is refused with it.
 
 ### Lowering
@@ -6442,6 +6447,8 @@ with the counts of `corpus/counts.expected`.
     CDerivesP.ofC : CDerives Δ Γ e j → CDerivesP Δ Γ e j
     PinLaw.stop : PinLaw → PinStop          PinLaw.of_stop : PinStop → PinLaw
     pinLaw_iff : PinLaw ↔ PinStop
+    adequacyD_obs_pin, externs_every_run_pin, externs_loop_every_run_pin (hPin : PinLaw)
+    unbounded_safe_obs_pin (hPin : PinLaw at every limit)
 
 `fundamentalC_pin` and `fundamentalC` are instances of one induction, `fundamentalX (hLaw : I.pin =
 true → PinLaw) : CDerivesX I Δ Γ e j → SemJ Δ Γ e j` (§83, `Core/Fundamental.lean`), with
@@ -6450,7 +6457,9 @@ at `nilDead`; at `{}` its hypothesis is vacuous.
 `CDerivesP.ofC` is `CDerivesX.mono`. `PinLaw.stop` follows from it; `PinLaw.of_stop` is the
 converse.
 At the checker: `checkProgram_soundP` (every checked `main` has a `CDerivesP` derivation),
-`checked_sem_pin` and `checked_runs_pin`; `checkProgram_sound`, `checkProgram_tied`,
+`checked_sem_pin`, `checked_runs_pin`, `IORun.every_run_pin` and `IORun.loop_every_run_pin`, and,
+with `PinLaw` at every limit, `checked_safe_pin`, `IORun.unbounded_pin` and
+`IORun.loop_unbounded_pin`; `checkProgram_sound`, `checkProgram_tied`,
 `checkProgram_tiedAt`, `checkProgram_letPoly`, `checked_sem`, `checked_runs`,
 `IORun.every_run` and `IORun.loop_every_run` take `c.pins = []`, which `bcc check` reports as
 `assurance: unconditional`.
