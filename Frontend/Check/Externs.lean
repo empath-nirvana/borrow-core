@@ -2,6 +2,7 @@ import Frontend.Parser
 import Frontend.Print
 import Frontend.Check.Program
 import Core.Stdio
+import Core.PinRuns
 import Core.Chain.Externs791N
 
 /-!
@@ -552,6 +553,76 @@ theorem IORun.loop_every_run (r : IORun) (hp : r.c.pins = []) (hl : r.loops = tr
   have h := r.c.deriv hp
   rw [r.hC, ioType, hl, show r.c.t.erase = _ from r.he] at h
   exact io_loop_every_run h r.hR r.hR' r.hγ inp n hs
+
+/-- **The model run with no limit never goes wrong** (SPEC §20): for a `main` that does not loop,
+every state `IORun.expr` reaches on the machine with no limit is a value with the empty memory, or
+steps. It takes no hypothesis, and does not say that the run finishes: `IORun.every_run` at every
+limit, by `unbounded_of_values`.  `[spec §11, §20]` -/
+theorem IORun.unbounded (r : IORun) (hp : r.c.pins = []) (hl : r.loops = false) (inp : List UInt8)
+    {μ₁ : BoCa.BoLo.Heap} {e₁ : Expr}
+    (hs : BoCa.Fig16.LogRel.Core.StepsU ℍ BoCa.Adequacy.emptyMem (r.expr inp) μ₁ e₁) :
+    (∃ v : CVal, e₁ = .val v ∧ μ₁ = BoCa.Adequacy.emptyMem) ∨
+      ∃ μ₂ e₂, BoCa.Fig16.LogRel.Core.StepU ℍ μ₁ e₁ μ₂ e₂ :=
+  BoCa.Fig16.LogRel.Core.unbounded_of_values (fun m _ _ hs =>
+    let ⟨v, hv, _⟩ := @IORun.every_run (ℍ.withLimit m) ⟨⟩ r hp hl inp _ _ hs
+    ⟨v, hv⟩) hs
+
+/-- The same for a program that runs until its input ends, observed at most `n` times, for every
+`n`: `IORun.loop_every_run` at every limit.  `[spec §11, §20]` -/
+theorem IORun.loop_unbounded (r : IORun) (hp : r.c.pins = []) (hl : r.loops = true)
+    (inp : List UInt8) (n : ℕ) {μ₁ : BoCa.BoLo.Heap} {e₁ : Expr}
+    (hs : BoCa.Fig16.LogRel.Core.StepsU ℍ BoCa.Adequacy.emptyMem
+      (BoCa.Fig16.LogRel.substAll r.γ (ioLoopE r.N inp n)) μ₁ e₁) :
+    (∃ v : CVal, e₁ = .val v ∧ μ₁ = BoCa.Adequacy.emptyMem) ∨
+      ∃ μ₂ e₂, BoCa.Fig16.LogRel.Core.StepU ℍ μ₁ e₁ μ₂ e₂ :=
+  BoCa.Fig16.LogRel.Core.unbounded_of_values (fun m _ _ hs =>
+    let ⟨v, hv, _⟩ := @IORun.loop_every_run (ℍ.withLimit m) ⟨⟩ r hp hl inp n _ _ hs
+    ⟨v, hv⟩) hs
+
+/-- `IORun.every_run` for a `main` that uses a relaxed rule, under `PinLaw`.  `[spec §11, §29]` -/
+theorem IORun.every_run_pin (hPin : BoCa.Fig16.LogRel.Core.PinLaw (ℍ := ℍ)) (r : IORun)
+    (hl : r.loops = false) (inp : List UInt8) {μ₁ : BoCa.BoLo.Heap} {e₁ : Expr}
+    (hs : BoCa.BoLo.Steps BoCa.Adequacy.emptyMem (r.expr inp) μ₁ e₁) :
+    ∃ v : CVal, BoCa.BoLo.Steps μ₁ e₁ BoCa.Adequacy.emptyMem (.val v) := by
+  have h := r.c.derivP
+  rw [r.hC, ioType, hl] at h
+  exact BoCa.Fig16.LogRel.Core.externs_every_run_pin hPin h r.hR
+    (BoCa.Fig16.LogRel.Core.externsMeet_of_model r.hγ) (bytesVal_bytes inp) hs
+
+/-- `IORun.loop_every_run` for a `main` that uses a relaxed rule, under `PinLaw`.
+`[spec §11, §29]` -/
+theorem IORun.loop_every_run_pin (hPin : BoCa.Fig16.LogRel.Core.PinLaw (ℍ := ℍ)) (r : IORun)
+    (hl : r.loops = true) (inp : List UInt8) (n : ℕ) {μ₁ : BoCa.BoLo.Heap} {e₁ : Expr}
+    (hs : BoCa.BoLo.Steps BoCa.Adequacy.emptyMem
+      (BoCa.Fig16.LogRel.substAll r.γ (ioLoopE r.N inp n)) μ₁ e₁) :
+    ∃ v : CVal, BoCa.BoLo.Steps μ₁ e₁ BoCa.Adequacy.emptyMem (.val v) := by
+  have h := r.c.derivP
+  rw [r.hC, ioType, hl, show r.c.t.erase = _ from r.he] at h
+  exact BoCa.Fig16.LogRel.Core.externs_loop_every_run_pin hPin h r.hR r.hR'
+    (BoCa.Fig16.LogRel.Core.externsMeet_of_model r.hγ) inp n hs
+
+/-- `IORun.unbounded` for a `main` that uses a relaxed rule, under `PinLaw` at every limit.
+`[spec §20, §29]` -/
+theorem IORun.unbounded_pin
+    (hPin : ∀ m, @BoCa.Fig16.LogRel.Core.PinLaw (ℍ.withLimit m) ⟨⟩) (r : IORun)
+    (hl : r.loops = false) (inp : List UInt8) {μ₁ : BoCa.BoLo.Heap} {e₁ : Expr}
+    (hs : BoCa.Fig16.LogRel.Core.StepsU ℍ BoCa.Adequacy.emptyMem (r.expr inp) μ₁ e₁) :
+    (∃ v : CVal, e₁ = .val v ∧ μ₁ = BoCa.Adequacy.emptyMem) ∨
+      ∃ μ₂ e₂, BoCa.Fig16.LogRel.Core.StepU ℍ μ₁ e₁ μ₂ e₂ :=
+  BoCa.Fig16.LogRel.Core.unbounded_of_values (fun m _ _ hs =>
+    @IORun.every_run_pin (ℍ.withLimit m) ⟨⟩ (hPin m) r hl inp _ _ hs) hs
+
+/-- `IORun.loop_unbounded` for a `main` that uses a relaxed rule, under `PinLaw` at every limit.
+`[spec §20, §29]` -/
+theorem IORun.loop_unbounded_pin
+    (hPin : ∀ m, @BoCa.Fig16.LogRel.Core.PinLaw (ℍ.withLimit m) ⟨⟩) (r : IORun)
+    (hl : r.loops = true) (inp : List UInt8) (n : ℕ) {μ₁ : BoCa.BoLo.Heap} {e₁ : Expr}
+    (hs : BoCa.Fig16.LogRel.Core.StepsU ℍ BoCa.Adequacy.emptyMem
+      (BoCa.Fig16.LogRel.substAll r.γ (ioLoopE r.N inp n)) μ₁ e₁) :
+    (∃ v : CVal, e₁ = .val v ∧ μ₁ = BoCa.Adequacy.emptyMem) ∨
+      ∃ μ₂ e₂, BoCa.Fig16.LogRel.Core.StepU ℍ μ₁ e₁ μ₂ e₂ :=
+  BoCa.Fig16.LogRel.Core.unbounded_of_values (fun m _ _ hs =>
+    @IORun.loop_every_run_pin (ℍ.withLimit m) ⟨⟩ (hPin m) r hl inp n _ _ hs) hs
 
 /-- **The model run, read from the chain**: for a `main` that does not loop, the run of
 `IORun.expr` is safe, ends at the empty memory, or diverges, from `HandlerLawN`. `io_every_runN`

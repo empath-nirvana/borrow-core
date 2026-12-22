@@ -1,5 +1,6 @@
 import Core.Demonic
 import Core.PinFundamental
+import Core.EffPrograms
 
 /-!
 # Core — the machine with no limit  `[spec §20]`
@@ -14,7 +15,10 @@ step does not read the limit (`stepU_of_step1`). A run of it is a run at a large
 holds of every run with none: `unbounded_safe`.
 
 A program that uses `unbounded_fix` need not finish. It never gets stuck, and where it finishes it
-finishes as adequacy says, at `()` and the empty memory.
+finishes as adequacy says, at a value and the empty memory. `unbounded_safe` is this at `F 1`,
+`unbounded_safe_obs` at any result a program can print, and `unbounded_of_values` for any term whose
+runs at every limit are known to end: `IORun.unbounded` (`Frontend/Check/Externs.lean`) is that at a
+`main` with externs.
 -/
 
 noncomputable section
@@ -125,6 +129,30 @@ theorem unbounded_of_limits {e : Expr}
   cases h m (hm m le_rfl) with
   | refl => exact .inl ⟨rfl, rfl⟩
   | more s _ => exact .inr (stepU_of_step1 s)
+
+/-- **With no limit, no run goes wrong**, if at every limit every run ends at a value and the empty
+memory: a state the machine reaches is such an end, or steps.  `[spec §20]` -/
+theorem unbounded_of_values {e : Expr}
+    (h : ∀ m {μ₁ : Heap} {e₁ : Expr}, StepsAt ℍ m Adequacy.emptyMem e μ₁ e₁ →
+      ∃ v : Val, StepsAt ℍ m μ₁ e₁ Adequacy.emptyMem (.val v))
+    {μ₁ : Heap} {e₁ : Expr} (hs : StepsU ℍ Adequacy.emptyMem e μ₁ e₁) :
+    (∃ v : Val, e₁ = .val v ∧ μ₁ = Adequacy.emptyMem) ∨ ∃ μ₂ e₂, StepU ℍ μ₁ e₁ μ₂ e₂ := by
+  obtain ⟨m, hm⟩ := hs.eventually
+  obtain ⟨v, hv⟩ := h m (hm m le_rfl)
+  cases hv with
+  | refl => exact .inl ⟨v, rfl, rfl⟩
+  | more s _ => exact .inr (stepU_of_step1 s)
+
+/-- **Safety with no limit, at any persistent result**: a closed program of type `F A` never gets
+stuck, and leaves nothing in memory where it finishes. It uses no named assumption.
+`[spec §20]` -/
+theorem unbounded_safe_obs {e : Expr} {A : VTy} (hA : A.Persistent)
+    (h : CDerives LifeCtx.empty [] e (.comp (.ret A)))
+    {μ₁ : Heap} {e₁ : Expr} (hs : StepsU ℍ Adequacy.emptyMem e μ₁ e₁) :
+    (∃ v : Val, e₁ = .val v ∧ μ₁ = Adequacy.emptyMem) ∨ ∃ μ₂ e₂, StepU ℍ μ₁ e₁ μ₂ e₂ :=
+  unbounded_of_values (fun m _ _ hs =>
+    let ⟨v, hv, _⟩ := @EffPrograms.adequacyD_obs (ℍ.withLimit m) ⟨⟩ _ _ hA h _ _ hs
+    ⟨v, hv⟩) hs
 
 /-- **Safety with no limit**: a closed program of type `F 1` never gets stuck, and leaves nothing
 in memory where it finishes. It uses no named assumption.  `[spec §20]` -/

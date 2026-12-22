@@ -7,6 +7,7 @@ import Core.Chain.Nest844N
 import Core.PinFundamental
 import Core.DelayApprox
 import Core.EffCancel
+import Core.PinRuns
 import Support.Model.Tree.World.EscBeneath
 import Support.Model.Tree.Port.Six34to39
 import Paper.S6_2_NonStandardLemmas.Lemmas
@@ -159,7 +160,10 @@ def register : List Entry := [
       ``BoCa.Fig16.LogRel.Core.adequacyC_pin,
       ``BoCa.Fig16.LogRel.Core.adequacyD_pin,
       ``BoCa.Fig16.LogRel.Core.total_open_pin,
-      ``BoCa.Fig16.LogRel.Core.adequacyD_pin_safe]
+      ``BoCa.Fig16.LogRel.Core.adequacyD_pin_safe,
+      ``BoCa.Fig16.LogRel.Core.adequacyD_obs_pin,
+      ``BoCa.Fig16.LogRel.Core.externs_every_run_pin,
+      ``BoCa.Fig16.LogRel.Core.externs_loop_every_run_pin]
     note := "Its field lendFrame (LendFrame, RQ1). Equivalent to PinStop (pinLaw_iff). Read only at \
       R1 (lendR) sites, which \
       `bcc check` lists. Also taken by Frontend.Check.checked_sem_pin and checked_runs_pin \

@@ -167,12 +167,23 @@ def ioRunOf (file : String) (k : CheckedProg) (m : Frontend.Check.IOMain)
 
 /-- What the typing of `main` rests on (SPEC §29): nothing beyond Core's theorems, or `PinLaw` at
 each relaxed rule the derivation uses. A program run through `run_io` (`loops` its `IORun`'s
-`loops`, given when the wrapper's derivation uses no relaxed rule) names the end-to-end theorems
-at its checked wrapper: Core's `IORun.every_run`, or its loop form, which take no hypothesis.
+`loops`) names the end-to-end theorems at its checked wrapper: `IORun.every_run`, or its loop form,
+which take no hypothesis, or their `_pin` forms, under `PinLaw`.
 `[spec §29, §72]` -/
 def typingReport (c : Frontend.Check.Checked) (loops : Option Bool := none) : String :=
-  (if c.e.unbounded then (· ++ "\nunbounded_fix: main may not finish; it never goes wrong and leaves " ++
-    "nothing behind where it does, at every run with no limit (unbounded_safe, Core/Unbounded.lean)")
+  -- The theorem for the machine with no limit, where its hypotheses hold of this `main`: the
+  -- wrapper's (`loops`), or, with no externs, the one at a persistent result.
+  let pin := if c.pins.isEmpty then "" else "_pin"
+  let thm : Option String := match loops with
+    | some false => some s!"IORun.unbounded{pin}, Frontend/Check/Externs.lean"
+    | some true => some s!"IORun.loop_unbounded{pin}, Frontend/Check/Externs.lean"
+    | none => match c.ctx, c.C with
+      | [], .ret A => if A.persistent then some s!"checked_safe{pin}, Frontend/Check/Program.lean" else none
+      | _, _ => none
+  (if c.e.unbounded then (· ++ "\nunbounded_fix: main may not finish; " ++ match thm with
+      | some n => "it never goes wrong and leaves nothing behind where it does, at every run with no limit " ++
+          (if c.pins.isEmpty then "" else "under PinLaw ") ++ s!"({n})"
+      | none => "no theorem is stated for this main on the machine with no limit")
    else id) <|
   match c.pins with
   | [] => "typing: unconditional: a CDerives derivation (fundamentalC, adequacyD)" ++
@@ -182,7 +193,11 @@ def typingReport (c : Frontend.Check.Checked) (loops : Option Bool := none) : St
     | none => ""
   | ps =>
     let ps := ps.eraseDups
-    "typing: PinLaw (Core/PinLaw.lean), the hypothesis of fundamentalC_pin and adequacyD_pin: " ++
+    let runs := match loops with
+      | some false => "; run_io: IORun.every_run_pin"
+      | some true => "; run_io: IORun.loop_every_run_pin"
+      | none => ""
+    s!"typing: PinLaw (Core/PinLaw.lean), the hypothesis of fundamentalC_pin and adequacyD_pin{runs}: " ++
       s!"{ps.length} site{if ps.length == 1 then "" else "s"}" ++
       String.join (ps.map fun q => s!"\n  {q.rule} at {q.line}:{q.col}: LendFrame at ref (PinLaw.lendFrame)")
 
@@ -195,12 +210,13 @@ def trusted (file src : String) : Except String String := do
     | .ok r => pure r
     | .error e => throw (e.renderAt file src Frontend.Sugar.libSrc)
   -- The end-to-end theorems are named only where their hypotheses hold: the wrapper checked,
-  -- every extern given its model (`IORun`), and no relaxed rule in its derivation.
+  -- every extern given its model (`IORun`), and a relaxed rule in its derivation where `main`'s has
+  -- one.
   let loops : Option Bool := match r.main with
     | some c => match Frontend.Check.ioMainOf r.el.prog c with
       | .ok (some m) =>
         match Frontend.Check.ioWrapper r.el.prog m [] >>= (Frontend.Check.ioRunOf · r.el.keys) with
-        | .ok io => if io.c.pins.isEmpty then some io.loops else none
+        | .ok io => if io.c.pins.isEmpty == c.pins.isEmpty then some io.loops else none
         | .error _ => none
       | _ => none
     | none => none

@@ -156,10 +156,11 @@ text.
 ## What is not claimed
 
 - A program that holds a borrow across a suspension (a task that lends its own cell across
-  `await`, the relaxed lend of SPEC §29) is covered under `PinLaw`, two schemas stated in Lean
+  `await`, the relaxed lend of SPEC §29) is covered under `PinLaw`, one schema stated in Lean
   ([`Core/PinLaw.lean`](https://github.com/empath-nirvana/borrow-core/blob/main/Core/PinLaw.lean):
-  `LendFrame`, a relaxed lend's compatibility lemma, whose row now admits a cancellable wait and its
-  cancel target (SPEC §29a), and `LoopFrame`, the per-observation lend's) and not yet proved: `fundamentalC_pin` and `adequacyD_pin` assume it.
+  `LendFrame`, the relaxed lend's compatibility lemma, whose row admits a cancellable wait and its
+  cancel target (SPEC §29a)) and not yet proved: `fundamentalC_pin`, `adequacyD_pin` and the run
+  theorems with `_pin` in their names assume it.
   [`docs/async-capabilities.md`](https://github.com/empath-nirvana/borrow-core/blob/main/docs/async-capabilities.md)
   §4 gives the evidence for it, and the corpus has programs that try to break it. `bcc check`
   prints `assurance: PinLaw (R1 at L:C)` for such a program and `assurance: unconditional`
@@ -168,6 +169,13 @@ text.
 - A loop (`delay`, `loop`, a div function) is not claimed to terminate; its type says it may not.
   The same holds for a computation that performs operations forever: it is typed as a loop whose
   observations are effectful, not at `F_Σ A`.
+- A program that uses `unbounded_fix` (SPEC §20) is not claimed to terminate either, and no type
+  says so: `bcc check` ends its assurance line with `, may not finish (unbounded_fix)`. What is
+  proved is that it never gets stuck and leaves nothing in memory where it finishes
+  (`unbounded_safe_obs`, `Core/Unbounded.lean`, for a closed program with a persistent result;
+  `IORun.unbounded` and `IORun.loop_unbounded`, `Frontend/Check/Externs.lean`, for a program with
+  externs, against their models, a loop observed at most `n` times for every `n`). A program with a
+  relaxed rule has the `_pin` forms, under `PinLaw` at every limit.
 - That the elaborator emits exactly the schemas the handler laws are about is by construction of
   `Frontend/Elab/Effects.lean`, checked on the sugar pairs, not proved.
 - The checker is not complete: a well-typed program may be rejected (`Frontend/README.md`,

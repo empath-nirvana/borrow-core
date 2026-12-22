@@ -5,3 +5,5 @@ BoCa.Fig16.LogRel.Core.StepsU.eventually
 BoCa.Fig16.LogRel.Core.unbounded_of_limits
 BoCa.Fig16.LogRel.Core.unbounded_safe
 BoCa.Fig16.LogRel.Core.unbounded_safe_pin
+BoCa.Fig16.LogRel.Core.unbounded_of_values
+BoCa.Fig16.LogRel.Core.unbounded_safe_obs
