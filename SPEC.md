@@ -4650,12 +4650,25 @@ it. The interpreter's host has `m = 2^64`.
 - **The machine with no limit** (`Core/Unbounded.lean`). A step of it, `StepU`, is a step every
   host takes once its limit is large enough; at `unbounded_fix` the self-reference is then always
   `inj₂` (`stepU_unboundedFix`). A finite run of it, `StepsU`, is a run at every large enough limit,
-  with the same terms and memories (`StepsU.eventually`). So `unbounded_safe`: every state that a
-  closed `CDerives` program `e : F 1` reaches from the empty memory is `()` with the empty memory,
-  or steps. It takes no hypothesis. At the checker it is `checked_safe`, for a `main` with no
-  relaxed rule and no externs; for a `main` with externs the theorems are the ones at a host
-  (§13), and none is stated for the machine with no limit. `unbounded_safe_pin` is the same under
-  `PinLaw` at every limit (§29).
+  with the same terms and memories (`StepsU.eventually`). So if every run at every limit ends at a
+  value with the empty memory, every state of a run with no limit is such an end, or steps
+  (`unbounded_of_values`).
+- **Safety with no limit.** Each theorem says that every state reached from the empty memory is a
+  value with the empty memory, or steps.
+
+  | program | theorem | hypothesis |
+  |---|---|---|
+  | a closed `CDerives` program `e : F 1`; the value is `()` | `unbounded_safe` | none |
+  | a closed `CDerives` program `e : F A`, `A` persistent | `unbounded_safe_obs` | none |
+  | a checked `main : F A`, `A` persistent, with no externs and no relaxed rule | `checked_safe` | none |
+  | a `main` with externs that does not loop, run by `run_io` with no relaxed rule | `IORun.unbounded` | none |
+  | a `main` that runs until its input ends, observed at most `n` times, for every `n`; likewise | `IORun.loop_unbounded` | none |
+  | a closed `CDerivesP` program `e : F 1` | `unbounded_safe_pin` | `PinLaw` at every limit (§29) |
+
+  The first, second and last are in `Core/Unbounded.lean`, `checked_safe` in
+  `Frontend/Check/Program.lean`, and the two `IORun` theorems in `Frontend/Check/Externs.lean`. In
+  those two the externs are their models, as in `IORun.every_run` (§13). `bcc trusted` names the
+  theorem for a program that uses `unbounded_fix`.
 - **Termination is not claimed.** A program using `unbounded_fix` may run forever. It is not div
   (§14) and no row or type says so: only the report does (§29, *The checker's derivation and the
   assurance report*).

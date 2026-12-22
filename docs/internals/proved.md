@@ -171,7 +171,10 @@ text.
 - A program that uses `unbounded_fix` (SPEC §20) is not claimed to terminate either, and no type
   says so: `bcc check` ends its assurance line with `, may not finish (unbounded_fix)`. What is
   proved is that it never gets stuck and leaves nothing in memory where it finishes
-  (`unbounded_safe`, `Core/Unbounded.lean`, for a program with no externs).
+  (`unbounded_safe_obs`, `Core/Unbounded.lean`, for a closed program with a persistent result;
+  `IORun.unbounded` and `IORun.loop_unbounded`, `Frontend/Check/Externs.lean`, for a program with
+  externs, against their models, a loop observed at most `n` times for every `n`), with no relaxed
+  rule.
 - That the elaborator emits exactly the schemas the handler laws are about is by construction of
   `Frontend/Elab/Effects.lean`, checked on the sugar pairs, not proved.
 - The checker is not complete: a well-typed program may be rejected (`Frontend/README.md`,
