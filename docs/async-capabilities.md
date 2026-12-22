@@ -6,7 +6,9 @@ at the rule level since #839 (decision 75): the suspending lends at `Row.Suspend
 checker still enforces T1 (SPEC §19), with R1 under `PinLaw` (SPEC §29, §29a) as on `main`, until
 the surface catch-up (#843) emits the new rules. What this document built is on `main`: R1,
 BOXED-κ (U1, SPEC §28), `lib/async.bc` (U2, SPEC §30), the falsifier (U4) and the adversarial
-programs in the corpus. The units and open questions marked "tombstoned" below were set aside by
+programs in the corpus. R2, the per-observation lend over a loop, is not in the judgment: its
+compatibility lemma is false (SPEC §29), and a loop that holds a borrow is `unbounded_fix` inside
+it (SPEC §20). The units and open questions marked "tombstoned" below were set aside by
 decision 71; that closure is void, and they are not the current plan. The text below is the
 design record as it stood.
 
@@ -39,19 +41,18 @@ taken as an escape hatch in the proof; then a test suite that tries to break it.
   is *lent again* at a fresh lifetime. The suspended code's views are the place's location, so
   they are valid again. `wpG`'s stop conditions are unchanged (`Core/EffDefs.lean:37`, `:40`),
   and so is every Core theorem. Nothing is added to the machine.
-- **Two relaxed typing rules.** R1, `lendR`: a borrow block may perform resuming operations
-  (`await`, `yield`, a scheduler's `log`). R2, `lendLoopR`: a shared (`imm`) borrow block may
-  contain an unbounded loop whose state holds the borrow (the scheduler of A3).
+- **One relaxed typing rule.** R1, `lendR`: a borrow block may perform resuming operations
+  (`await`, `yield`, a scheduler's `log`). A loop with no limit whose state holds a borrow needs
+  no relaxed rule: it is `unbounded_fix` inside the borrow (SPEC §20).
 - **The assertion is `PinLaw`** (§4). It is a `Prop` over **typed programs**: every quantifier
   over code ranges over derivations of the extended judgment `PDerives`. In one sentence:
-  *code that Core's rules (plus R1 and R2) type, suspended while it holds views of a lend, is
-  again in the relation when the place is lent afresh.* It is stated as two schemas (#750 widens
-R1's row for the cancel path: SPEC §29a, §8 below), the
-  compatibility lemmas of the relaxed lend at each lend form (`LendFrame`; R1 is `ref`) and of
-  the per-observation lend (`LoopFrame`; R2). `PinStop` and `PinLoop` are derived from them. It is
-  tested by programs (§6), not proved.
+  *code that Core's rules (plus R1) type, suspended while it holds views of a lend, is again in
+  the relation when the place is lent afresh.* It is one schema (#750 widens R1's row for the
+  cancel path: SPEC §29a, §8 below), the compatibility lemma of the relaxed lend at each lend
+  form (`LendFrame`; R1 is `ref`). `PinStop` is derived from it. It is tested by programs (§6),
+  not proved.
 - **PROVED from `PinLaw`, with no `sorry`:** `fundamentalC_pin`, `adequacyC_pin`,
-  `adequacyD_pin`, `adequacyD_pin_safe` (no run is stuck). Programs that use neither relaxed rule keep `fundamentalC` and `adequacyD`
+  `adequacyD_pin`, `adequacyD_pin_safe` (no run is stuck). Programs that do not use R1 keep `fundamentalC` and `adequacyD`
   unconditionally (`PDerives.ofC`).
 - **Many programs need no assertion.** When only the borrow itself crosses an `await`, the
   elaborator splits the block into ordinary lends (L0, §3.3; ADD-5 on `nominal-lifetimes`).
@@ -86,7 +87,7 @@ effect).
 |---|---|---|---|
 | **A1** `corpus/async-scheduler.bc` | run-until-empty scheduler; tasks own their data | none | runs: `[1111, 22]`, `live 0` |
 | **A2** `a2-local-borrows.bc` | tasks borrow their own locals across `await`, `imm` and `mut`: the borrow itself (`reader`), a closure over it (`counter`), a pair holding it (`pair_view`) | `reader`: none (L0); the others: R1 | runs: `[20, 12, 7]`, trusted: PinLaw at 2 blocks |
-| **A3** `a3-scoped-shared.bc` | tasks borrow a shared outer value; scoped spawn; the scheduler runs with no bound inside the borrow | R2 | runs: `[6, 9]`, trusted: PinLaw at 1 loop |
+| **A3** `a3-scoped-shared.bc` | tasks borrow a shared outer value; scoped spawn; the scheduler runs with no bound inside the borrow | none (`unbounded_fix`, SPEC §20) | the shape runs in `corpus/async-workers-unbounded.bc` |
 | **A4** `corpus/async-map.bc` | an awaiting block passed to `map`, written once and also used synchronously | none | runs: `([2, 3, 4], [[10, 20, 30]])` |
 | **A5** `corpus/async-logged.bc` | tasks log (an operation of the scheduler) and raise (handled per task) while holding a borrow across `await` | R1 | runs: `[30, -2]`, log `[3, 2, 3, 2]` (SPEC §32) |
 | **A6** `corpus/async-cancel.bc` | a suspended task holding a borrow and an owned value is cancelled; its finalisers run, the borrow ends | R1 | runs: `[2]`, `live 0` (SPEC §32: the victim is held by the task that cancels it, and a finaliser does not log) |
@@ -203,8 +204,8 @@ rules one by one). **The gap is the proof**: Core refuses every lend that spans 
 the standard slice (no lend opened inside a suspendable computation is live at a suspension that
 reifies the continuation; Rust's E0626) plus the liveness elaboration that is L0 below, and finds
 that "nothing in the literature is both less restrictive and proved". This entry takes L0, and
-goes beyond the slice under `PinLaw`, per #52's decision: R1 and R2 are less restrictive and
-asserted, not proved.
+goes beyond the slice under `PinLaw`, per #52's decision: R1 is less restrictive and asserted,
+not proved.
 
 ### 3.2 Ghost end: the lend ends at the stop and is re-lent at the resumption
 
@@ -227,11 +228,11 @@ yields with the view (`branch_spans_yields`, `loop_spans_yields`, `closure_spans
 `callee_spans_yields`) PROVED instance by instance. For every typed borrower it is Law 2's (S1),
 §4.3. That is `PinLaw`.
 
-### 3.3 The relaxed rules
+### 3.3 The relaxed rule
 
-Both are in `experiments/AsyncCap/AsyncCap/Derives.lean`, as constructors of `PDerives`, which is
-`CDerives` with every premise in `PDerives` (generated by `scripts/gen.py`, so a relaxed lend may
-contain another). Neither adds a machine step.
+`lendR` is a constructor of the extended judgment (`CDerivesP`, `Core/Judgment.lean`; this
+document's `PDerives`), which is `CDerives` with every premise in it, so a relaxed lend may contain
+another. It adds no machine step.
 
 **R1, `lendR`: a borrow block whose body performs resuming operations.**
 
@@ -249,28 +250,12 @@ contain another). Neither adds a machine step.
   owned by the task, so exclusivity costs nothing. An `imm` R1 (and `withload`, and a fold whose
   algebra suspends, `corpus/pending/async-borrow.bc`, since rewritten as `corpus/async-borrow.bc`) is OQ-2.
 
-**R2, `lendLoopR`: a shared borrow over a loop whose state holds the borrow.**
-
-    x fresh   A, B, R free of 'x   B, R have no U   Δ ⊢ A scoped   N, K closed but for p   s₀ closed
-    Δ, 'x ⊏ ⊓Δ ; p : Imm 'x A ⊗ S ⊢ N : F (B ⊕ S)      Δ, 'x ⊏ ⊓Δ ; p : Imm 'x A ⊗ S ⊢ K : F R
-    Δ, 'x ⊏ ⊓Δ ; · ⊢ s₀ : S                                           (S may mention 'x)
-    ─────────────────────────────────────────────────────────────────────────────────────────
-         r : Ref A ⊢ lend_loop_imm (Λ. λp. N, Λ. λp. K) (r, s₀) : Loop (Ref A ⊗ B) (Ref A ⊗ R)
-
-- The term is the per-observation lend of `lib/lend.bc` / `LoopBorrow` (`lendLoopApp`), at the
-  loop body. PROVED to be `bcc`'s erasure of the checked `lend_loop_imm` and `lend_loop_mut`
-  (`lendLoopE_is_checked`; `bc/lend-loop-term.bc` runs to `2113`, `live 0`).
-- It is `LoopLend` (SPEC §14) **with its side condition removed**: today the state between
-  observations must outlive `'x` ("an iterator that holds the borrow" is reported).
-- **`imm` only.** Each observation hands the step a fresh view beside the state's. Two `imm`
-  views of one place are sound together; two `mut` views are not (`reject/n6`). A `mut` R2 needs
-  an interface that hands no fresh view once the state holds one (OQ-3).
-- Its compatibility lemma is `PinLaw.loop`, derived from `LoopFrame`, ASSERTED (§4.3).
-
-**R2 is what makes "unbounded loops" fit.** A computation of `F_Σ A` is total: `ewpTS` is a
-least fixed point, so a borrow callback that performs `await` forever is not in the relation.
-Unbounded loops are codata (SPEC §14, §19 *Divergence*), so a borrow held across a loop's
-iterations is held across observations, not stops.
+**A loop that holds a borrow needs no relaxed rule.** A computation of `F_Σ A` is total: `ewpTS`
+is a least fixed point, so a borrow callback that performs `await` forever is not in the relation
+at a row. A loop as codata (SPEC §14, §19 *Divergence*) has its state outlive `'x`, so it cannot
+keep the borrow between observations, and no rule relaxes that (SPEC §29). A scheduler with no
+limit is `unbounded_fix` (SPEC §20): one computation, total at every host, which runs inside the
+scope of the borrows its tasks hold.
 
 **L0, segmenting (no relaxed rule; tombstoned by decision 71, void).** When the only value whose type mentions `'x` live across a
 resuming operation is the borrow itself, the elaborator splits the block at the operation into
@@ -282,12 +267,12 @@ boundary to a suspension. It was DESIGNED (U3, tombstoned by decision 71, void) 
 
 ### 3.4 What the checker still enforces
 
-All of the following are rules that exist, or premises of R1/R2. Each acceptance-relevant one has
+All of the following are rules that exist, or premises of R1. Each acceptance-relevant one has
 a negative program (§6.2).
 
 1. **`mut` exclusivity.** A `mut` view is linear (`Ctx.SplitP`; BoLo B6). R1 lends an owned place
-   once; R2 is `imm` only. Two tasks cannot hold `mut` views of one cell (`n2`), and a loop state
-   cannot hold a `mut` view beside the fresh one (`n6`).
+   once. Two tasks cannot hold `mut` views of one cell (`n2`), and a loop state cannot hold a
+   `mut` view (`n6`).
 2. **Outlives of stored tasks.** A stored continuation is `[@d] K` with the task's context
    outliving `@d` (BOXED-κ); a stored callback is `[@c] U …` by `[]I`. A task holding a borrow
    from outside cannot outlive it (`n1`, `n3`, `n8`). Lends opened inside the task impose nothing
@@ -326,7 +311,7 @@ held borrow (`n4`). Both are design limits with open questions (OQ-3, OQ-1), not
 ### 4.1 The statement
 
 `Core/PinLaw.lean`, over `CDerivesP` (this document's `PDerives`). `PinLaw` is a
-`structure … : Prop` with two fields, each a schema. It is never an axiom: it is a hypothesis of the theorems that use it.
+`structure … : Prop` with one field, a schema. It is never an axiom: it is a hypothesis of the theorems that use it.
 
 ```lean
 /-- The lend forms of the relaxed `withborUV` lend. `ref` is R1: `Ref T` lent as `Mut 'x T`. -/
@@ -351,32 +336,13 @@ def LendFrame : Prop :=
       (.app (.app (.val (withborUV d)) (.var 0)) (.val (lendCb M)))
       (CTy.effOf S (.tensor P B))
 
-/-- The per-observation lend's compatibility lemma (R2). -/
-def LoopFrame : Prop :=
-  ∀ (Δ : LifeCtx) (x : LifeVar) (A S B R : VTy) (N K s0 : Expr),
-    Δ.find? x = none → Δ.meetOfDom.mentions x = false →
-    (∀ y u, Δ.find? y = some u → u.mentions x = false) →
-    ¬ VFree x A → ¬ VFree x B → ¬ VFree x R → NoThunkT B → NoThunkT R → VScoped Δ A →
-    closedAt 1 N = true → closedAt 1 K = true → closedAt 0 s0 = true →
-    CDerivesP (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] N
-      (.comp (.ret (.sum B S))) →
-    CDerivesP (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] K (.comp (.ret R)) →
-    CDerivesP (Δ.extend x Δ.meetOfDom) [] s0 (.val S) →
-    SemC (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] N (.ret (.sum B S)) →
-    SemC (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] K (.ret R) →
-    SemV (Δ.extend x Δ.meetOfDom) [] s0 S →
-    SemC Δ [⟨.ref A, true⟩] (lendLoopApp A B R N K s0)
-      (CTy.loop (.tensor (.ref A) B) (.tensor (.ref A) R))
-
 structure PinLaw : Prop where
   lendFrame : LendFrame
-  loopFrame : LoopFrame
 ```
 
-R1's and R2's compatibility lemmas at the rules' premises alone, `PinStop` and `PinLoop`, are
-derived: `PinLaw.stop : PinLaw → PinStop` and `PinLaw.loop : PinLaw → PinLoop` supply the
-callback's (steps') `SemC` by `fundamentalC_pin`. Conversely `PinLaw.of_stop_loop`, so
-`pinLaw_iff : PinLaw ↔ PinStop ∧ PinLoop`.
+R1's compatibility lemma at the rule's premises alone, `PinStop`, is derived:
+`PinLaw.stop : PinLaw → PinStop` supplies the callback's `SemC` by `fundamentalC_pin`. Conversely
+`PinLaw.of_stop`, so `pinLaw_iff : PinLaw ↔ PinStop`.
 
 ```lean
 /-- R1's compatibility lemma: the lend held across resuming operations is in the relation. -/
@@ -395,14 +361,11 @@ def PinStop : Prop :=
       (CTy.effOf S (.tensor (.ref T) B))
 ```
 
-`PinLoop` is `LoopFrame` without its three `SemC`/`SemV` premises.
+**In one sentence:** code typed by Core's rules plus R1, suspended at an operation while it holds
+views of a lend, is again in the relation when the place is lent afresh at a new lifetime.
 
-**In one sentence:** code typed by Core's rules plus R1 and R2, suspended (at an operation, or
-between a loop's observations) while it holds views of a lend, is again in the relation when the
-place is lent afresh at a new lifetime.
-
-Each schema is the compatibility lemma of one rule shape, at the rule's own premises plus the
-callback's relation. Neither mentions a depth or a holder: a lend nested in a callback is part of
+The schema is the compatibility lemma of one rule shape, at the rule's own premises plus the
+callback's relation. It does not mention a depth or a holder: a lend nested in a callback is part of
 the callback's derivation. Nothing in it
 says *why* the rule is sound (ghost end, a re-lendable reading, a frame lemma): an assertion of a
 proof route can be wrong where the rule is not, and then every theorem resting on it is vacuous.
@@ -410,11 +373,10 @@ proof route can be wrong where the rule is not, and then every theorem resting o
 ### 4.2 Why it is stated this way, and what part is proved
 
 - **Over typed programs.** Every quantifier over code is a quantifier over `PDerives`
-  derivations: `PinStop` quantifies over `M` *with its derivation*, `PinLoop` over `N`, `K`, `s₀`
-  with theirs. Nothing is pointwise over configurations or over semantically related values.
+  derivations: `PinStop` quantifies over `M` *with its derivation*. Nothing is pointwise over configurations or over semantically related values.
   The pointwise forms were refuted by junk configurations (`core_not_relend_kU`,
   `refoldKripke_false`), and asserting a false `Prop` would make every theorem below vacuous.
-- **The compatibility lemmas of exactly the relaxed rules, and nothing smaller.** Asserting
+- **The compatibility lemma of exactly the relaxed rule, and nothing smaller.** Asserting
   only the borrower's half of R1 (GhostEnd's `Relend` at `opTableO`) and proving the lender's half
   would put a proof route's intermediate step inside the assertion. That step is doubtful: its
   cancel clause hands the owner back before the borrower's finalisers run, while `[then]` lets a
@@ -423,13 +385,12 @@ proof route can be wrong where the rule is not, and then every theorem resting o
 
 | result | statement | status |
 |---|---|---|
-| `fundamentalC_pin (hPin : PinLaw) : PDerives Δ Γ e j → SemJ Δ Γ e j` | the Fundamental Property for the extended judgment: `fundamentalC`'s induction, case for case, plus `hPin.lendFrame` and `hPin.loopFrame` | PROVED |
+| `fundamentalC_pin (hPin : PinLaw) : PDerives Δ Γ e j → SemJ Δ Γ e j` | the Fundamental Property for the extended judgment: `fundamentalC`'s induction, case for case, plus `hPin.lendFrame` | PROVED |
 | `adequacyC_pin (hPin : PinLaw)` | a closed `PDerives` program of `F 1` runs to `()` at the empty memory | PROVED |
 | `adequacyD_pin`, `adequacyD_pin_safe` | every run continues to `()` at the empty memory; no run is stuck | PROVED |
 | `PDerives.ofC` | every `CDerives` derivation is a `PDerives` one | PROVED |
-| `lendLoopE_is_checked` | R2's term is `bcc`'s erasure of the checked `lend_loop_imm`/`lend_loop_mut` | PROVED |
-| `PinLaw.stop`, `PinLaw.loop` | R1's and R2's compatibility lemmas (`PinStop`, `PinLoop`), from the schemas | PROVED |
-| `pinLaw_iff` | `PinLaw ↔ PinStop ∧ PinLoop`: the schemas say what the two lemmas say | PROVED |
+| `PinLaw.stop` | R1's compatibility lemma (`PinStop`), from the schema | PROVED |
+| `pinLaw_iff` | `PinLaw ↔ PinStop`: the schema says what the lemma says | PROVED |
 | `resumeO_await_yield`, `not_resumeO_raise` | `Row.ResumeO` admits `await` and `yield`, and refuses an abortive operation | PROVED |
 
 ### 4.3 Why I believe it, how much is proved elsewhere, and what would falsify it
@@ -463,24 +424,6 @@ proof route can be wrong where the rule is not, and then every theorem resting o
   value outside its type, or trips §6.1's tag check, on some run (by `adequacyD_pin`, any of the
   first three refutes `PinLaw`). The test is programs (§6); no Lean refutation is attempted.
 
-**`LoopFrame` (`PinLoop`).**
-
-- **Evidence: less.** No lender-side lemma at an observation boundary exists; GhostEnd's are at
-  stops. LoopBorrow showed the *refold* route fails (`refoldKripke_false`: the Kripke order of the
-  state between observations cannot see the lend's lifetime, at a consumer frame that arises,
-  `refold_fails_at_consumer_frame`) and that a pull-form lending yield is excluded
-  (`not_lendingYield_imm`). Its README's promotion route is a register of open lends in
-  `wpTS`/`TW`, a model change; R2 asserts instead. R2 does not take the refold route: like `PinStop`, it
-  re-derives the state's relation from the steps' derivations at the fresh lifetime, and its
-  outputs `B`, `R` are free of `'x`, so it hands no lending yield out.
-- **Why it should be true.** `imm` only: the place is read-only while lent and unreachable
-  between observations (the owner is in the loop's state), so its content is the same at every
-  observation, and duplicate `imm` views are sound.
-- **What would falsify it.** A `PDerives` program using R2 that misbehaves on some run, as above.
-- **Minimisation not done.** A lender-side lemma for R2 (GhostEnd's `ewpTS_I_frameR` re-applied
-  per observation) would reduce `PinLoop` to a borrower-side statement. NOT
-  DETERMINED whether it goes through; it is U8.
-
 ---
 
 ## 5. How it threads
@@ -488,13 +431,13 @@ proof route can be wrong where the rule is not, and then every theorem resting o
 - **Statements.** `fundamentalC_pin (hPin : PinLaw) : PDerives Δ Γ e j → SemJ Δ Γ e j` and
   `adequacyC_pin (hPin : PinLaw) : PDerives ∅ [] e (F 1) → Steps ∅ e ∅ ()`, with
   `adequacyD_pin`/`adequacyD_pin_safe` for every run. PROVED (§4.2).
-- **Unconditional where possible.** A program that uses neither R1 nor R2 is a `CDerives`
+- **Unconditional where possible.** A program that does not use R1 is a `CDerives`
   program, and `fundamentalC`, `adequacyC`, `adequacyD` cover it with no hypothesis. L0 programs
   are among them.
 - **In Core (U5).** `PDerives` moves to Core as `CDerivesP`, beside `CDerives`, which is
   unchanged. The checker emits a `CDerives` derivation when it uses no relaxed rule, and a
   `CDerivesP` one otherwise. `bcc check` prints the program's assurance on one line, `assurance:
-  unconditional` or `assurance: PinLaw (R1 at 23:5, 41:3; R2 at 30:7)`, and `bcc trusted` lists
+  unconditional` or `assurance: PinLaw (R1 at 23:5, 41:3)`, and `bcc trusted` lists
   the same in the generated trusted base. The programmer writes nothing (no `trust`).
 - **BOXED-κ** composes with both: its case in `fundamentalC_pin` is `handleV_compatCB` on the
   handled computation's `SemC`, which the induction hypothesis gives (U1).
@@ -593,7 +536,7 @@ Rejections are by the rules of §3.4; acceptances must run cleanly under §6.1's
 | 10 | spawn inside a task, the spawned block capturing a held borrow (`n9`) | **reject** | the view would leave the lend through an operation argument (`Row.ResumeO`, now `Row.ResumeOC`) and outlive it (BOXED-κ). Spawning with no lend open is accepted (OQ-61 of the draft spec) |
 | 11 | an abortive operation crossing a relaxed lend (`n4`) | **reject (v1)** | `Row.ResumeOC`; OQ-1, taken as (a) for the cancel target alone (SPEC §29a) |
 | 12 | the view handed to a handler as an operation argument (`n5`) | **reject** | `Row.ResumeO`: arguments are closed data |
-| 13 | a loop state holding a `mut` view (`n6`) | **reject** | R2 is `imm` only; `LoopLend` reports it today |
+| 13 | a loop state holding a `mut` view (`n6`) | **reject** | a loop's state does not keep a borrow between observations; `LoopLend` reports it |
 | 14 | an unrestricted (multi-shot) operation inside a relaxed lend (`n7`) | **reject** | `Row.ResumeO` excludes `unr` |
 | 15 | stress (U7): many tasks, each with nested relaxed lends of several locals and closures over them, interleaved under a random schedule, with cancellations | **accept**, every run under §6.1's check clean | this is the test of `PinStop` at the rules Law 2 did not derive (inner lends, closures over views) |
 | 16 | a cancelled task whose finaliser writes through a view it holds: `borrow mut c { await () then … unwind (write through m) }`, cancelled at the `await` | **accept**, runs: the borrower's finaliser writes, then the lend ends and the owner's finaliser runs; `live 0` | `[then]` gives the finaliser the body's context. The run order is safe; a proof route that returns the owner first does not cover it (§4.3) |
@@ -616,9 +559,9 @@ Ordered; each unit is one PR and turns the programs named green. No unit but U1 
 | **U3** (tombstoned by decision 71, void) | L0: segmenting a borrow block at a resuming operation when only the borrow crosses it (ADD-5's degenerate case), in `Frontend/Elab` beside `LoopLend` | A2's `reader`; `gen-self-borrow.bc` moves to the corpus |
 | **U4** | the falsifier: never-reuse allocator and tagged interpreter in `bcc interp`; a script that runs every program three ways (§6.1) | the harness, run on A1, A2 (`reader`), A4 and the corpus |
 | **U5** (built, SPEC §29) | R1 in Core: `CDerivesP` (AsyncCap's `PDerives`), `fundamentalC_pin`, `adequacyD_pin`; the checker's R1 (callback row `Row.ResumeO`, emitted only when L0 does not apply); `bcc check`/`bcc trusted` report `PinLaw`; the lowering keeps a cell lent across a suspension out of line, or the task record unmoved (§3.5) | A2, A5, A6; `n2`, `n4`, `n5`, `n7`, `n9` |
-| **U6** (tombstoned by decision 71, void: R2 frozen, unemitted) | R2: `LoopLend` keeps its rewrite when the loop's state holds an `imm` view, emitting `lendLoopR` | A3; `n6`, `n1`, `n3`, `n8` (with U1) |
+| **U6** (tombstoned by decision 71, void; R2 is removed, SPEC §29) | R2: `LoopLend` keeps its rewrite when the loop's state holds an `imm` view, emitting `lendLoopR` | A3; `n6`, `n1`, `n3`, `n8` (with U1) |
 | **U7** (the programs in the corpus stay; the stress generator is tombstoned by decision 71, void) | the adversarial suite (§6.2) in `corpus/reject` and the corpus, with the stress generator | §6.2 rows 1–15 |
-| **U8** (tombstoned by decision 71, void: `PinLaw` is frozen, neither widened nor shrunk) | proof track, independent of the others, not on the async path: prove R1's compatibility lemma (for example through Law 2's re-lendable reading, at a cancel table that re-lends for the borrower's finalisers, §4.3); a lender-side lemma at observation boundaries for R2 | shrinks `PinLaw`; no program changes |
+| **U8** (tombstoned by decision 71, void: `PinLaw` is frozen, neither widened nor shrunk) | proof track, independent of the others, not on the async path: prove R1's compatibility lemma (for example through Law 2's re-lendable reading, at a cancel table that re-lends for the borrower's finalisers, §4.3) | shrinks `PinLaw`; no program changes |
 
 ---
 
@@ -649,7 +592,8 @@ Ordered; each unit is one PR and turns the programs named green. No unit but U1 
 > relaxed `foldImm` are not built. Each would be a case of the schema of its rule shape (a
 > `LendForm` case for a lend), not a field.
 
-> **OQ-3. A `mut` lend over a loop whose state holds the view.** R2 hands a fresh view at every
+> **OQ-3. A `mut` lend over a loop whose state holds the view.** (Asked of R2, which is removed,
+> SPEC §29.) R2 hands a fresh view at every
 > observation, which is unsound beside a stale `mut` one. A `mut` R2 needs the interface
 > "initialise the state from the view once, then step the state alone", so that one view exists.
 > Needed for a task whose body loops forever with a `mut` local borrowed across `await` (a
