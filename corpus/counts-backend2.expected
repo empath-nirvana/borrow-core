@@ -47,6 +47,7 @@ async-try-join 28 0 0 378 372 0
 async-unr-site 7 0 0 379 299 18 # SPEC §52: an unr site does not switch stacks
 async-worker-pool 11 0 1 419 405 20
 async-workers-scoped 14 0 1 684 668 0
+async-workers-unbounded 14 0 1 396 380 0
 axes/borrow-across-loop 5 0 0 32 15 4
 axes/codata-coeffects 2 0 0 27 10 16
 axes/codata-effects 3 0 0 13 3 0

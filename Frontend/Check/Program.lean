@@ -102,7 +102,7 @@ def Pins.assurance : Pins → String
   | ps =>
     let sites (r : String) : List String :=
       ((ps.filter (·.rule == r)).map fun p => s!"{p.line}:{p.col}").eraseDups
-    let parts := ["R1", "R2"].filterMap fun r =>
+    let parts := ["R1"].filterMap fun r =>
       match sites r with
       | [] => none
       | xs => some s!"{r} at {", ".intercalate xs}"
@@ -127,9 +127,8 @@ def Checked.assurance (c : Checked) : String :=
 -- `Const791` constant; it emits none, and `fundamentalC_pin` reads no hypothesis but `PinLaw`.
 
 /-- The field of `PinLaw` a relaxed rule's use rests on, with its research question (issue #1122,
-`Core/Assumptions.lean`): R1's `LendFrame` (RQ1), R2's `LoopFrame` (RQ2).  `[spec §29]` -/
-def Pin.hypothesis (q : Pin) : String :=
-  if q.rule == "R2" then "PinLaw.loopFrame (LoopFrame, RQ2)" else "PinLaw.lendFrame (LendFrame, RQ1)"
+`Core/Assumptions.lean`): R1's `LendFrame` (RQ1).  `[spec §29]` -/
+def Pin.hypothesis (_ : Pin) : String := "PinLaw.lendFrame (LendFrame, RQ1)"
 
 /-- What `bcc check --proved-only` refuses: a `main` whose assurance is not `unconditional`. The
 first site in the source, and the message naming each site's hypothesis and research question.

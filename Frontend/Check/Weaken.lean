@@ -626,7 +626,6 @@ theorem TDerivesX.weaken {I : JIdx} {Δ : LifeCtx} {Γ₀ : Ctx VTy} {t : TExpr}
       obtain ⟨d, e⟩ := ih Γa Γb Γp f hΓ hf hp
       exact ⟨.nuEta d (by rw [e]; exact nuEtaB_shift hb _ _), e⟩
   | lendR => intro _ _ _ _ _ hf _; cases hf
-  | lendLoopR => intro _ _ _ _ _ hf _; cases hf
   | nilDead => intro _ _ _ _ _ hf _; cases hf
   | use _ hab ih =>
       intro Γa Γb Γp f hΓ hf hp

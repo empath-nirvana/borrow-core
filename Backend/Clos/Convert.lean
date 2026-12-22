@@ -228,7 +228,7 @@ def Op.ofPrim? : Prim → Option Op
   | .countTry => some .countTry
   -- `bounded_fix` is converted to codes of its own (`fixValue`).
   | .boundedFix => none
-  -- `unbounded_fix`: the new backend only (`primValue` refuses it).
+  -- `unbounded_fix`, likewise (`ufixValue`).
   | .unboundedFix _ => none
   -- `iterate` is replaced by its fixed point before conversion (`expandIter`).
   | .iterate => none
@@ -269,11 +269,26 @@ def fixValue : CM Tm := do
   modify fun st => { st with codes := st.codes.set! cF ⟨[], p, body⟩ }
   return .clos cF []
 
+/-- `unbounded_fix` (spec §20): `fixValue` with no budget. `fix (s, a)` calls `s` on `(self, a)`,
+`self` always `inj₂` of a closure over `s`, whose call `self x` calls `fix (s, x)`. -/
+def ufixValue : CM Tm := do
+  let cF ← register ⟨[], dummy, .unit⟩
+  -- `self x = fix (s, x)`.
+  let es ← fresh; let x ← fresh; let r ← fresh; let f ← fresh
+  let cS ← register ⟨[es], x, .letv r (.pair es x) (.letv f (.clos cF []) (.app f r))⟩
+  -- `fix (s, a) = s (self, a)`.
+  let p ← fresh; let sv ← fresh; let a ← fresh; let s' ← fresh
+  let cl ← fresh; let sf ← fresh; let pr ← fresh
+  let body : Tm := .letpair sv a p (.copy .step sv s' (.letv cl (.clos cS [s'])
+    (.letv sf (.inj true cl) (.letv pr (.pair sf a) (.app sv pr)))))
+  modify fun st => { st with codes := st.codes.set! cF ⟨[], p, body⟩ }
+  return .clos cF []
+
 /-- A primitive as a value: η-expanded closure code. -/
 def primValue : Prim → CM Tm
   | .lit c => pure (.lit c)
   | .boundedFix => fixValue
-  | .unboundedFix _ => throw "unbounded_fix is compiled by the new backend only"
+  | .unboundedFix _ => ufixValue
   | .store => do
       let l ← fresh; let l' ← fresh; let v ← fresh
       let c₂ ← register ⟨[l'], v, .prim .store [l', v]⟩

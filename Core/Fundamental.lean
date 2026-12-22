@@ -347,8 +347,7 @@ theorem conv_compatX {Δ : LifeCtx} {Γ : Ctx VTy} {e : Expr} {k : ConvKind} {j 
 
 /-- **The Fundamental Property at every judgment index** (SPEC §83): every derivation is sound,
 outright when the relaxed rules are off, and under `PinLaw` when they are on (R1's case is
-`PinLaw.lendFrame` at the form `ref`, R2's `PinLaw.loopFrame`, each at the induction hypotheses of
-its code; `nilDead`'s is `semC_dead`). A tie is not read.  `[spec §3, §29, §83]` -/
+`PinLaw.lendFrame` at the form `ref`, at the induction hypothesis of its callback; `nilDead`'s is `semC_dead`). A tie is not read.  `[spec §3, §29, §83]` -/
 theorem fundamentalX {I : JIdx} (hLaw : I.pin = true → PinLaw (ℍ := ℍ)) {Δ : LifeCtx}
     {Γ : Ctx VTy} {e : Expr} {j : Jdg} (h : CDerivesX I Δ Γ e j) : SemJ (ℍ := ℍ) Δ Γ e j := by
   induction h with
@@ -415,9 +414,6 @@ theorem fundamentalX {I : JIdx} (hLaw : I.pin = true → PinLaw (ℍ := ℍ)) {�
   | lendR hPin hb hx hbx hΔx hT hB hBn hside hS hM1 hcb hdc _ hM ihd ihM =>
       exact (hLaw hPin).lendFrame _ _ _ _ _ _ _ _ _ _ (.ref hT hside)
         hb hx hbx hΔx hB hBn hS hM1 hcb hdc ihd (hM.mono (JIdx.le_pin _)) ihM
-  | lendLoopR hPin hx hbx hΔx hA hB hR hBn hRn hsc hN1 hK1 hs0c hN hK hs0 ihN ihK ihs0 =>
-      exact (hLaw hPin).loopFrame _ _ _ _ _ _ _ _ _ hx hbx hΔx hA hB hR hBn hRn hsc hN1 hK1 hs0c
-        (hN.mono (JIdx.le_pin _)) (hK.mono (JIdx.le_pin _)) (hs0.mono (JIdx.le_pin _)) ihN ihK ihs0
   | @nilDead _ _ _ j _ hΓ _ ih => cases j <;> exact semC_dead .nil hΓ ih
 
 /-- **Fundamental Property** of the CBPV judgment over the typed world at CBPV types:

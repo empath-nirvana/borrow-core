@@ -5,12 +5,10 @@ import Core.Demonic
 
 * `fundamentalC_pin`: every `CDerivesP` derivation is sound, given `PinLaw`: `fundamentalX`
   (`Core/Fundamental.lean`) at `{pin := true}`. R1's case is `PinLaw.lendFrame` at the form `ref`,
-  at the induction hypothesis of its callback; R2's is `PinLaw.loopFrame`, at the induction
-  hypotheses of its steps and first state; `nilDead`'s is `semC_dead`. A lend nested in a callback
+  at the induction hypothesis of its callback; `nilDead`'s is `semC_dead`. A lend nested in a callback
   is a case of the callback's derivation.
-* `PinLaw.stop`, `PinLaw.loop`: R1's and R2's compatibility lemmas at the rules' premises
-  (`PinStop`, `PinLoop`), from the schemas and `fundamentalC_pin`. `PinLaw.of_stop_loop` is the
-  converse, and `pinLaw_iff` the two together: the schemas say what the two lemmas say.
+* `PinLaw.stop`: R1's compatibility lemma at the rule's premises (`PinStop`), from the schema and
+  `fundamentalC_pin`. `PinLaw.of_stop` is the converse, and `pinLaw_iff` the two together.
 * `adequacyC_pin`, `adequacyD_pin`, `adequacyD_pin_safe`: a closed `F 1` program of `CDerivesP`
   runs to `()` at the empty memory, on one run and on every run, and no run is stuck.
 * `CDerivesP.ofC`: every `CDerives` derivation is a `CDerivesP` one (`CDerivesX.mono`). A program
@@ -46,29 +44,17 @@ theorem PinLaw.stop (hPin : PinLaw (ℍ := ℍ)) : PinStop (ℍ := ℍ) :=
     hPin.lendFrame _ _ _ _ _ _ _ _ _ _ (.ref hT hside) hb hx hbx hΔx hB hBn hS hM1 hcb hdc hd hM
       (fundamentalC_pin hPin hM)
 
-/-- **R2's compatibility lemma, from `LoopFrame`.** The steps' and first state's relations are
-the Fundamental Property at their derivations. -/
-theorem PinLaw.loop (hPin : PinLaw (ℍ := ℍ)) : PinLoop (ℍ := ℍ) :=
-  fun _ _ _ _ _ _ _ _ _ hx hbx hΔx hA hB hR hBn hRn hsc hN1 hK1 hs0c hN hK hs0 =>
-    hPin.loopFrame _ _ _ _ _ _ _ _ _ hx hbx hΔx hA hB hR hBn hRn hsc hN1 hK1 hs0c hN hK hs0
-      (fundamentalC_pin hPin hN) (fundamentalC_pin hPin hK) (fundamentalC_pin hPin hs0)
-
-/-- **The schemas from the two compatibility lemmas**: at `ref`, `LendFrame` is `PinStop` with the
-callback's relation unused, and `LoopFrame` is `PinLoop` with the steps' unused. -/
-theorem PinLaw.of_stop_loop (hS : PinStop (ℍ := ℍ)) (hL : PinLoop (ℍ := ℍ)) :
-    PinLaw (ℍ := ℍ) where
+/-- **The schema from the compatibility lemma**: at `ref`, `LendFrame` is `PinStop` with the
+callback's relation unused. -/
+theorem PinLaw.of_stop (hS : PinStop (ℍ := ℍ)) : PinLaw (ℍ := ℍ) where
   lendFrame := by
     intro Δ x b P V B Δb d M S hf hb hx hbx hΔx hB hBn hS' hM1 hcb hdc hd hM _
     cases hf with
     | ref hT hside =>
       exact hS Δ x b _ B d M S hb hx hbx hΔx hT hB hBn hside hS' hM1 hcb hdc hd hM
-  loopFrame :=
-    fun Δ x A S B R N K s0 hx hbx hΔx hA hB hR hBn hRn hsc hN1 hK1 hs0c hN hK hs0 _ _ _ =>
-    hL Δ x A S B R N K s0 hx hbx hΔx hA hB hR hBn hRn hsc hN1 hK1 hs0c hN hK hs0
 
-/-- **`PinLaw`, as two schemas, says what `PinStop` and `PinLoop` together say.** -/
-theorem pinLaw_iff : PinLaw (ℍ := ℍ) ↔ PinStop (ℍ := ℍ) ∧ PinLoop (ℍ := ℍ) :=
-  ⟨fun h => ⟨h.stop, h.loop⟩, fun h => PinLaw.of_stop_loop h.1 h.2⟩
+/-- **`PinLaw` says what `PinStop` says.** -/
+theorem pinLaw_iff : PinLaw (ℍ := ℍ) ↔ PinStop (ℍ := ℍ) := ⟨fun h => h.stop, PinLaw.of_stop⟩
 
 /-- **Adequacy under `PinLaw`**: a closed `CDerivesP` computation of `F 1` runs from the empty
 memory to `()` and the empty memory. -/

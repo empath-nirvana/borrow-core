@@ -223,7 +223,6 @@ def TExpr.shift (d c : Nat) : TExpr → TExpr
   | t@(.withborSI ..) => t
   | t@(.withborF2M ..) => t
   | t@(.withborF2I ..) => t
-  | t@(.lendLoopR ..) => t
   | t@(.nilDead ..) => t
 
 /-! ### Absorption -/
@@ -267,7 +266,7 @@ def TExpr.absF (Δ : LifeCtx) : TExpr → Option AbsF
       AbsF.orO (AbsF.withO (.atom .pers) (tc.absF Δ)) (te.absF Δ)
   | .effHandleVB _ _ _ _ _ _ _ _ _ d _ _ _ _ tc te =>
       AbsF.orO (AbsF.withO (.atom .pers) (tc.absF Δ)) (AbsF.withO (.atom (.outl Δ d)) (te.absF Δ))
-  | .lendR .. | .lendLoopR .. | .nilDead .. | .effAwait .. => none
+  | .lendR .. | .nilDead .. | .effAwait .. => none
   -- Not placed at a wider context: rules the checker does not apply (the tail-resumptive
   -- `[handle]` and `[handle-last]` of `Div`'s rows, and `[let-poly]`, whose copies are `use`
   -- nodes).

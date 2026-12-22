@@ -133,6 +133,11 @@ corpus/async-workers-scoped.bc 3.0 cancellable stored: machine: a path of the cl
 corpus/async-workers-scoped.bc 3.1 cancellable tail: -; agree
 corpus/async-workers-scoped.bc 2.0 cancellable abortive: branch; agree
 corpus/async-workers-scoped.bc 1.0 cancellable abortive: branch; agree
+corpus/async-workers-unbounded.bc 3.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-workers-unbounded.bc 3.1 cancellable tail: -; agree
+corpus/async-workers-unbounded.bc 2.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-workers-unbounded.bc 2.1 cancellable tail: -; agree
+corpus/async-workers-unbounded.bc 1.0 cancellable abortive: branch; agree
 corpus/binder-copies.bc 3.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/binder-copies.bc 2.0 cancellable tail+state: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/binder-copies.bc 1.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree

@@ -1199,10 +1199,6 @@ theorem CDerivesP.lendR {Δ : LifeCtx} {x : LifeVar} {b : Lifetime.Life} {T B : 
     CDerivesP Δ [⟨.ref T, true⟩] (.app (.app (.val (withborUV d)) (.var 0)) (.val (lendCb M))) (.comp (CTy.effOf S (.tensor (.ref T) B))) :=
   (CDerivesX.lendR (I := {pin := true}) rfl hb hx hbx hΔx hT hB hBn hside hS hM1 hcb hdc hd hM)
 
-theorem CDerivesP.lendLoopR {Δ : LifeCtx} {x : LifeVar} {A S B R : VTy} {N K s0 : Expr} (hx : Δ.find? x = none) (hbx : Δ.meetOfDom.mentions x = false) (hΔx : ∀ y u, Δ.find? y = some u → u.mentions x = false) (hA : ¬ VFree x A) (hB : ¬ VFree x B) (hR : ¬ VFree x R) (hBn : NoThunkT B) (hRn : NoThunkT R) (hsc : VScoped Δ A) (hN1 : closedAt 1 N = true) (hK1 : closedAt 1 K = true) (hs0c : closedAt 0 s0 = true) (hN : CDerivesP (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] N (.comp (.ret (.sum B S)))) (hK : CDerivesP (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] K (.comp (.ret R))) (hs0 : CDerivesP (Δ.extend x Δ.meetOfDom) [] s0 (.val S)) :
-    CDerivesP Δ [⟨.ref A, true⟩] (lendLoopApp A B R N K s0) (.comp (CTy.loop (.tensor (.ref A) B) (.tensor (.ref A) R))) :=
-  (CDerivesX.lendLoopR (I := {pin := true}) rfl hx hbx hΔx hA hB hR hBn hRn hsc hN1 hK1 hs0c hN hK hs0)
-
 theorem CDerivesP.nilDead {Δ : LifeCtx} {Γ : Ctx VTy} {e : Expr} {j : Jdg} (hΓ : Ctx.Dead Γ) (h : CDerivesP Δ [] e j) :
     CDerivesP Δ Γ e j :=
   (CDerivesX.nilDead (I := {pin := true}) rfl hΓ h)
@@ -1679,7 +1675,6 @@ theorem CDerives.induct {motive : (Δ : LifeCtx) → (Γ : Ctx VTy) → (e : Exp
   | effHandleL a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 ih0 ih1 => exact effHandleL a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 ih0 ih1
   | letPoly a0 a1 a2 a3 ih0 ih1 => exact letPoly a0 a1 a2 a3 ih0 ih1
   | lendR a0 => exact absurd a0 Bool.false_ne_true
-  | lendLoopR a0 => exact absurd a0 Bool.false_ne_true
   | nilDead a0 => exact absurd a0 Bool.false_ne_true
 
 /-- `CDerivesAt Ξ`'s eliminator: its cases are `CDerivesX`'s at `{ties := some Ξ}`, the tie premise `RowAt Ξ`, no pin rule. -/
@@ -1808,7 +1803,6 @@ theorem CDerivesAt.induct {Ξ : EffCtx} {motive : (Δ : LifeCtx) → (Γ : Ctx V
   | effHandleL a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 ih0 ih1 => exact effHandleL a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 ih0 ih1
   | letPoly a0 a1 a2 a3 ih0 ih1 => exact letPoly a0 a1 a2 a3 ih0 ih1
   | lendR a0 => exact absurd a0 Bool.false_ne_true
-  | lendLoopR a0 => exact absurd a0 Bool.false_ne_true
   | nilDead a0 => exact absurd a0 Bool.false_ne_true
 
 /-- `CDerivesP`'s eliminator: its cases are `CDerivesX`'s at `{pin := true}`, the tie premise dropped, the pin premise dropped. -/
@@ -1896,8 +1890,6 @@ theorem CDerivesP.induct {motive : (Δ : LifeCtx) → (Γ : Ctx VTy) → (e : Ex
       motive Δ Γ (.app (.val (.lam N)) (.val (.lam b))) (.comp C) (CDerivesX.letPoly (I := {pin := true}) (Δ := Δ) (Γ := Γ) (N := N) (C := C) (j := j) b hcl hV hN))
     (lendR : ∀ {Δ : LifeCtx} {x : LifeVar} {b : Lifetime.Life} {T B : VTy} {d M : Expr} {S : Row} (hb : Δ.Defines b) (hx : Δ.find? x = none) (hbx : b.mentions x = false) (hΔx : ∀ y u, Δ.find? y = some u → u.mentions x = false) (hT : ¬ VFree x T) (hB : ¬ VFree x B) (hBn : NoThunkT B) (hside : ∃ b', Δ.Defines b' ∧ VOutlivesLe Δ b' T) (hS : Row.ResumeOC S x) (hM1 : closedAt 1 M = true) (hcb : closedAt 0 (lendCb M).1 = true) (hdc : closedAt 0 d = true) (hd : CDerivesP Δ [] d (.val (.lolli (.ref T) .unit))) (hM : CDerivesP (Δ.extend x b) [⟨.mut (.var x) T, true⟩] M (.comp (CTy.effOf S (.box (.var x) B)))) (hd_ih : motive Δ [] d (.val (.lolli (.ref T) .unit)) hd) (hM_ih : motive (Δ.extend x b) [⟨.mut (.var x) T, true⟩] M (.comp (CTy.effOf S (.box (.var x) B))) hM),
       motive Δ [⟨.ref T, true⟩] (.app (.app (.val (withborUV d)) (.var 0)) (.val (lendCb M))) (.comp (CTy.effOf S (.tensor (.ref T) B))) (CDerivesX.lendR (I := {pin := true}) (Δ := Δ) (x := x) (b := b) (T := T) (B := B) (d := d) (M := M) (S := S) rfl hb hx hbx hΔx hT hB hBn hside hS hM1 hcb hdc hd hM))
-    (lendLoopR : ∀ {Δ : LifeCtx} {x : LifeVar} {A S B R : VTy} {N K s0 : Expr} (hx : Δ.find? x = none) (hbx : Δ.meetOfDom.mentions x = false) (hΔx : ∀ y u, Δ.find? y = some u → u.mentions x = false) (hA : ¬ VFree x A) (hB : ¬ VFree x B) (hR : ¬ VFree x R) (hBn : NoThunkT B) (hRn : NoThunkT R) (hsc : VScoped Δ A) (hN1 : closedAt 1 N = true) (hK1 : closedAt 1 K = true) (hs0c : closedAt 0 s0 = true) (hN : CDerivesP (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] N (.comp (.ret (.sum B S)))) (hK : CDerivesP (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] K (.comp (.ret R))) (hs0 : CDerivesP (Δ.extend x Δ.meetOfDom) [] s0 (.val S)) (hN_ih : motive (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] N (.comp (.ret (.sum B S))) hN) (hK_ih : motive (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] K (.comp (.ret R)) hK) (hs0_ih : motive (Δ.extend x Δ.meetOfDom) [] s0 (.val S) hs0),
-      motive Δ [⟨.ref A, true⟩] (lendLoopApp A B R N K s0) (.comp (CTy.loop (.tensor (.ref A) B) (.tensor (.ref A) R))) (CDerivesX.lendLoopR (I := {pin := true}) (Δ := Δ) (x := x) (A := A) (S := S) (B := B) (R := R) (N := N) (K := K) (s0 := s0) rfl hx hbx hΔx hA hB hR hBn hRn hsc hN1 hK1 hs0c hN hK hs0))
     (nilDead : ∀ {Δ : LifeCtx} {Γ : Ctx VTy} {e : Expr} {j : Jdg} (hΓ : Ctx.Dead Γ) (h : CDerivesP Δ [] e j) (h_ih : motive Δ [] e j h),
       motive Δ Γ e j (CDerivesX.nilDead (I := {pin := true}) (Δ := Δ) (Γ := Γ) (e := e) (j := j) rfl hΓ h))
     {Δ : LifeCtx} {Γ : Ctx VTy} {e : Expr} {j : Jdg} (h : CDerivesP Δ Γ e j) : motive Δ Γ e j h := by
@@ -1943,7 +1935,6 @@ theorem CDerivesP.induct {motive : (Δ : LifeCtx) → (Γ : Ctx VTy) → (e : Ex
   | effHandleL a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 ih0 ih1 => exact effHandleL a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 ih0 ih1
   | letPoly a0 a1 a2 a3 ih0 ih1 => exact letPoly a0 a1 a2 a3 ih0 ih1
   | lendR a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 ih0 ih1 => exact lendR a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 ih0 ih1
-  | lendLoopR a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 ih0 ih1 ih2 => exact lendLoopR a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 ih0 ih1 ih2
   | nilDead a0 a1 a2 ih0 => exact nilDead a1 a2 ih0
 
 /-! ### Monotonicity in the index -/
@@ -1994,7 +1985,6 @@ theorem CDerivesX.mono {I I' : JIdx} (hI : I ≤ I') {Δ : LifeCtx} {Γ : Ctx VT
   | effHandleL a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 ih0 ih1 => exact CDerivesX.effHandleL (hI.rowOK a0) a1 a2 a3 a4 a5 ih0 a7 a8 a9 a10 a11 a12 a13 a14 a15 ih1
   | letPoly a0 a1 a2 a3 ih0 ih1 => exact CDerivesX.letPoly a0 a1 ih0 ih1
   | lendR a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 ih0 ih1 => exact CDerivesX.lendR (hI.pinOK a0) a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 ih0 ih1
-  | lendLoopR a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 ih0 ih1 ih2 => exact CDerivesX.lendLoopR (hI.pinOK a0) a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 ih0 ih1 ih2
   | nilDead a0 a1 a2 ih0 => exact CDerivesX.nilDead (hI.pinOK a0) a1 ih0
 
 end BoCa.Fig16.LogRel.Core

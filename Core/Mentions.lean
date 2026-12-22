@@ -325,25 +325,6 @@ theorem CDerivesP.mentions_live {Δ : LifeCtx} {Γ : Ctx VTy} {e : Expr} {j : Jd
         rw [mentions_of_closed hw] at hk; cases hk
       · subst hk; exact ⟨_, rfl, rfl⟩
       · rw [mentions_of_closed hcb] at hk; cases hk
-  | @lendLoopR _ _ A _ B R N K s0 _ _ _ _ _ _ _ _ _ hN1 hK1 hs0c _ _ _ _ _ _ =>
-      intro k hk
-      have hcN : closedAt 0 (lendCb N).1 = true := by
-        simpa [lendCb, closedAt] using closedAt_mono N hN1 (by omega : 1 ≤ 2)
-      have hcK : closedAt 0 (lendCb K).1 = true := by
-        simpa [lendCb, closedAt] using closedAt_mono K hK1 (by omega : 1 ≤ 2)
-      have hL : closedAt 0 (lendLoopE (lendLoopBody A B R)) = true := by
-        have h1 := closedAt_of_zero (unfoldV_closed (lendLoopBody A B R)) 3
-        have h2 : closedAt 3 lendStepE = true := by decide
-        simp [lendLoopE, closedAt, h1, h2]
-      cases k with
-      | zero => exact ⟨_, rfl, rfl⟩
-      | succ k =>
-        have h1 := mentions_of_closed hL (k + 1)
-        have h2 := mentions_of_closed hcN (k + 1)
-        have h3 := mentions_of_closed hcK (k + 1)
-        have h4 := mentions_of_closed hs0c (k + 1 + 1)
-        simp only [lendLoopApp, bindE, mentions, Expr.val, Val.lam] at hk h2 h3
-        simp [h1, h2, h3, h4] at hk
   | nilDead _ _ ih => intro k hk; exact absurd (ih k hk) (Ctx.liveAt_nil k)
   | effAwait =>
       intro k hk

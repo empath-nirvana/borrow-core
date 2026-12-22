@@ -3714,7 +3714,7 @@ def conv (fuel : Nat) (ctx : Ctx) (t : TExpr) : CM Tm := do
     readFact "lend"
     return leaf ctx (some 0)
       (.letv pr (.prim (.lend true) [r]) (.letpair o m pr (.letv b body (.pair o b))))
-  | .effHandleT .. | .lendLoopR .. | .constK _ _ (.iterate ..) | .constK _ _ (.divFuel ..)
+  | .effHandleT .. | .constK _ _ (.iterate ..) | .constK _ _ (.divFuel ..)
   | .reify .. | .letPoly .. => outside t
   | t =>
     match transparent? t with
