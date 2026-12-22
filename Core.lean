@@ -106,6 +106,7 @@ import Core.PinLaw
 import Core.PinFundamental
 import Core.UnboundedFix
 import Core.Unbounded
+import Core.PinRuns
 import Core.AwaitCancel
 import Core.LetCopy
 import Core.RaiseNames

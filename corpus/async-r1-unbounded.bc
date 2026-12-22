@@ -1,0 +1,63 @@
+-- A worker lends its own local across its waits, under a scheduler with no limit: the relaxed lend
+-- R1 (SPEC §29) and `unbounded_fix` (§20) in one program. Each worker keeps its running total in a
+-- cell of its own and lends it `mut` once, across every `await`.
+--
+-- `assurance: PinLaw (R1 …), may not finish (unbounded_fix)`: `checked_safe_pin` is the theorem.
+--
+-- Answer: `([42, 92], 134)`: 1 × 10 + 1 + 3 × 10 + 1 and 4 × 10 + 1 + 5 × 10 + 1; `live 0`.
+include async
+
+type Config = i32 * i32
+
+-- `jobs` consecutive job numbers from `first`, scaled by the shared configuration. The running total
+-- is in a cell of the worker's own, lent once and held across every `await`; what the block adds to it
+-- is in the cell too, since a borrow held across a resumption sees only its view (SPEC §29).
+fn worker<'c>(cfg: imm 'c Config, first: i32, jobs: i32) -> i32 with Async =
+  let (scale, offset) = *cfg;
+  let c = alloc((0, (first * scale + offset, (first + jobs - 1) * scale + offset)));
+  borrow mut c { m ->
+    await();
+    modify m { p -> let (sum, (a, b)) = p; (sum + a, (a, b)) };
+    await();
+    modify m { p -> let (sum, (a, b)) = p; (sum + b, (a, b)) }
+  };
+  let (sum, r) = free(c);
+  sum
+
+-- One turn of the scheduler over `n` slots, `self` the next turn.
+fn turn_all[A]<'d>(n: i32, slots: SlotsIn[A]<'d>, go: 1 + !U (i32 * SlotsIn[A]<'d> -o F List[A])) -> List[A] =
+  let (b, pending) = round_in(n, slots);
+  let slots = rev_in(n, b);
+  if pending {
+    match go {
+      inl u -> let (vs, cut) = values_in(n, slots); vs
+    | inr g -> g2 <- return unbang g; a <- return (n, slots); force g2 a
+    }
+  } else { let (vs, cut) = values_in(n, slots); vs }
+
+-- Run a queue of bounded tasks round robin until every one has finished: their values, in the
+-- order they were queued.
+fn run_all[A]<'d>(q: QueueIn[A]<'d>) -> List[A] =
+  let (n, s) = q;
+  let slots = rev_in(n, s);
+  st <- return (!thunkv fun (p : (1 + !U (i32 * SlotsIn[A]<'d> -o F List[A])) * (i32 * SlotsIn[A]<'d>)) ->
+    let (go, a) = p; let (n, slots) = a; turn_all(n, slots, go));
+  f <- return unbang unbounded_fix[i32 * SlotsIn[A]<'d>, F List[A]];
+  a <- return (st, (n, slots));
+  force f a
+
+main -> List[i32] * i32 =
+  let cfg = alloc((10, 1));
+  let d = alloc(());
+  let (d, totals) = borrow imm cfg { 'r, c ->
+    let totals = borrow mut d { 'd, e ->
+      let (c1, c2) = copy['r, Config] c;
+      let q = queue_in[i32]();
+      let q = push_in(q, with spawn_in { worker(c1, 1, 3) });
+      let q = push_in(q, with spawn_in { worker(c2, 4, 2) });
+      run_all(q) };
+    (d, totals) };
+  let _ = free(d);
+  let (scale, offset) = free(cfg);
+  let sum = with on_exhausted(!{ u -> 0 }) { fold(clone(totals), 0, !{ (a, x) -> a + x }) };
+  (totals, sum)
