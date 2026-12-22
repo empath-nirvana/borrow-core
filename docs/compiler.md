@@ -223,7 +223,7 @@ substitute. "From the typed term" is what compiling from it gives. All by inspec
   (`Core/Judgment.lean`), indexed by the untyped `Expr`, each rule once at a judgment index
   `I : JIdx` (SPEC §83). `CDerives := CDerivesX {}`; `CDerivesAt Ξ := CDerivesX {ties := some Ξ}`,
   `RowAt Ξ` at the rules that read a signature off a row; `CDerivesP := CDerivesX {pin := true}`,
-  with R1, R2 and `nilDead` admitted. `scripts/gen-pin.py` generates each instance's rules and
+  with R1 and `nilDead` admitted. `scripts/gen-pin.py` generates each instance's rules and
   eliminator (`Core/JudgmentElim.lean`), and the gate checks it for staleness. `TiedDer` is the
   pair the checker returns (`Frontend/Check/Tied.lean:317–318`). FP (`fundamentalC`), adequacy
   (`adequacyC`), `fundamentalC_pin` and `stop_lemma` take these `Prop`s; `fundamentalC` and
@@ -327,7 +327,7 @@ needs it.
 | borrow constants (`withbor1`…, `withload`, `withswap`, slices) | the lifetime variable, payload types, and the callback row | B1, B3 |
 | `copy`, `copyBang`, `forget*`, `swap`, `free`, `alloc` | their types | B5, B7 |
 | `foldOwn`, `foldReuse`, `foldImm`, `countFold`, `countTry`, `boundedFix`, `unfoldN` | `F`, `R`, `S`, `C` | B6, L1, L2 |
-| `lendR`, `lendLoopR` | the pin | B3's exception |
+| `lendR` | the pin | B3's exception |
 | **`use d τ t`** (derived) | the `def`, its type arguments, and its checked body `t`; `erase` is `t.erase` | B8 |
 | **derived nodes** for fixed schemes | the Z combinator, the scoped lend, literal tables, `io_mk`'s codata | L1, L2, L4 |
 

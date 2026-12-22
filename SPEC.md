@@ -229,7 +229,7 @@ record machinery (`Imm̲ (U C) = Unk`).
 
 The checker returns a **typed term** `t : TExpr` with its derivation, not an erased term alone
 (`docs/compiler.md` §2.3). `TExpr` has one node per rule application: one constructor per rule of
-`CDerivesP` (so per rule of `CDerives`, and R1, R2 and `nilDead` of §29), of the same name; one
+`CDerivesP` (so per rule of `CDerives`, and R1 and `nilDead` of §29), of the same name; one
 **derived node** per fixed scheme; and the `use` node of a `def` (below). A node holds
 
 - its judgment, a value type or a computation type;
@@ -3807,6 +3807,11 @@ Six rules, over `CDerives` with its context premises (§10):
     (`checkProgram_tiedAt`). A program whose rows give one operation two signatures is rejected.
     For an elaborated program those are its effect declarations' signatures at its handler sites:
     the elaborator writes each row and each handler's clauses from the declarations (§18).
+  - **An operation cannot take a task that borrows.** A task's type names the lifetime of what it
+    borrows, and one signature per operation holds for every place the operation is performed. So a
+    task that wants a child asks for it with plain data, and the scheduler, which holds the shared
+    borrow, builds the child and gives it a copy (`corpus/async-start-children.bc`:
+    `ctl start(job: i32)`).
   - **Abortive operations are cancellable** (§18). The kernel's `[raise]` admits an unrestricted
     abortive operation; the checker rejects one, so the effect context of a checked program has
     none (`EffCtx.NoUnrExn`, `checkProgram_tiedAt`). In a row tied to such a context an
@@ -4624,6 +4629,55 @@ up (§16), so the step is the same at every host. The step decides what a spent 
   the totality theorems (`total_every_alloc`, …) cover the extended judgment; their axioms are
   within `[propext, Classical.choice, Quot.sound]`.
 
+### The fixed point with no budget: `unbounded_fix`
+
+    unbounded_fix[A, C] : !U(!U((1 ⊕ !U(A ⊸ C)) ⊗ A ⊸ C) ⊗ A ⊸ C)
+
+at every computation type `C`: `bounded_fix` without the budget. The primitive counts how deep its
+calls are, `d`, and the host has a limit `m` (`Host.fixLimit`):
+
+    (μ, unbounded_fix_d (s, a)) ↦ (μ, s (self_d, a))                           [unboundedFix]
+    self_d = inj₁ ()                                        at m ≤ d
+    self_d = inj₂ (λx. unbounded_fix_{d+1} (s, x))          at d < m
+
+A program writes `unbounded_fix[A, C]`, which is `unbounded_fix_0`; no surface loop elaborates to
+it. The interpreter's host has `m = 2^64`.
+
+- **Total at every host.** The limit makes the constant total, by induction on the distance to it
+  (`ufixSelf_valid`, `unboundedFix_compatX`, `Core/UnboundedFix.lean`), as `bounded_fix` is by
+  induction on the budget. The relation is unchanged, and `fundamentalC`, `adequacyC`,
+  `fundamentalD`, `adequacyD` and the totality theorems, each at a host, cover it.
+- **The machine with no limit** (`Core/Unbounded.lean`). A step of it, `StepU`, is a step every
+  host takes once its limit is large enough; at `unbounded_fix` the self-reference is then always
+  `inj₂` (`stepU_unboundedFix`). A finite run of it, `StepsU`, is a run at every large enough limit,
+  with the same terms and memories (`StepsU.eventually`). So `unbounded_safe`: every state that a
+  closed `CDerives` program `e : F 1` reaches from the empty memory is `()` with the empty memory,
+  or steps. It takes no hypothesis. At the checker it is `checked_safe`, for a `main` with no
+  relaxed rule and no externs; for a `main` with externs the theorems are the ones at a host
+  (§13), and none is stated for the machine with no limit. `unbounded_safe_pin` is the same under
+  `PinLaw` at every limit (§29).
+- **Termination is not claimed.** A program using `unbounded_fix` may run forever. It is not div
+  (§14) and no row or type says so: only the report does (§29, *The checker's derivation and the
+  assurance report*).
+- **The `inj₁` arm.** The step's self-reference has type `1 ⊕ !U(A ⊸ C)`, so the step must say what
+  it does at `inj₁`, as at a spent budget. That arm is what makes the step total at a host; a run
+  with no limit never takes it.
+- **Lowering.** Neither backend keeps a counter: the self-reference is always a closure over `s`
+  alone, whose call runs `unbounded_fix` again (`ufixValue`, `Backend/Clos/Convert.lean`;
+  `genUFix`, `Backend2/Convert.lean`). A step that calls itself in tail position is a loop of tail
+  calls. One that calls itself elsewhere is a native recursion whose depth nothing bounds; the
+  theorems above are about the machine, not the native stack. The two functions are outside the
+  `willreturn` class (§50), and so is every function that calls them.
+
+A loop with no limit runs inside a borrow by this constant: it is one computation, so it runs
+inside the scope of the borrows its state holds. Its answer is typed as any borrow callback's.
+
+| program | what it shows | answer | counts |
+|---|---|---|---|
+| `corpus/async-workers-unbounded.bc` | tasks sharing a borrow, under a scheduler with no limit | `([63, 92], 155)` | `27 7 1` |
+| `corpus/async-events-unbounded.bc` | tasks each waiting for their own event; the loop sleeps until one arrives, inside three borrows | `BAC`, then `0` | `16 6 0` |
+| `corpus/async-start-children.bc` | tasks that ask the scheduler to start children | `[12, 3012, 9, 3011, 9, 3021, 6, 9, 3011, -3, 6]` | `52 21 0` |
+
 ### Recursive groups
 
 A recursive group is a strongly connected component of the calls among a program's functions
@@ -5203,8 +5257,10 @@ type `F A`.
 
 A lifetime argument that a call of a function does not determine, from its arguments or the type
 expected of its result, is `dom`: the meet of the lifetimes in scope, so at least `'main` in
-`main`'s body. Outside `main`, a call with no lifetime in scope and a lifetime left undetermined
-is an error, as before.
+`main`'s body. It is written as the lifetime in scope that the context puts below all the others,
+where there is one, and as the meet otherwise (`leastOfDom`, `Frontend/Sugar.lean`), so a function
+declared `<'r, 'd < 'r>` can name in a type the bound `'d` that a call in its body is given. Outside
+`main`, a call with no lifetime in scope and a lifetime left undetermined is an error, as before.
 
 So a library function's lifetime parameter, bounded by `top`, is instantiated at a lifetime the
 program has without a scope of its own, and by the box rule a closure bounded by it is stored and
@@ -6229,8 +6285,8 @@ The chain interpretation of §62 has a second named hypothesis of the same form,
 
 **R1 as on main** (the checker's rule; decision 71's freeze is void by decision 72, and §62
 replaces it as design). R1, with §29a's cancel-path
-widening, stays exactly as this entry states it, and `PinLaw` (`Core/PinLaw.lean`: `lendFrame`, `loopFrame`) gets no new field, case or premise.
-R2 is in the judgment and is not emitted, and that is frozen too. T1 is §19's rule until surface
+widening, stays exactly as this entry states it, and `PinLaw` (`Core/PinLaw.lean`: `lendFrame`) gets no new field, case or premise.
+T1 is §19's rule until surface
 A1 (#843), for §62's shapes.
 
 ### Typing
@@ -6260,24 +6316,24 @@ A1 (#843), for §62's shapes.
   (`CDerives.append_dead`, §26) and sound by `semC_dead`; it is in the extended judgment because
   `[lend-R]` concludes at one fixed context. It also lets a relaxed lend sit under binders inside
   another's body, so `LendFrame`'s premise ranges over those derivations too.
-- R2 (`lendLoopR`, the `imm` lend over a loop whose state holds the borrow,
-  `docs/async-capabilities.md` §3.3) is in the judgment as well, an instance of `LoopFrame`;
-  `PinLaw.loop` derives its compatibility lemma. The checker does not emit it, and that is frozen
-  (T1, §19: the checker's rule until surface A1, #843, for §62's shapes).
+- There is no relaxed lend over a loop whose state holds the borrow. Its compatibility lemma is
+  false: a loop that answers with a closure under a `μ` reads the lent place after it is freed,
+  since the premise that keeps closures out of the loop's answers (`NoThunkT`) does not look under
+  `μ`. A loop that holds a borrow for as long as it runs is `unbounded_fix` inside the borrow
+  (§20).
 
 **The extended judgment.** `CDerivesP` is `CDerives` with every premise in `CDerivesP`, plus
-`lendR`, `lendLoopR` and `nilDead`: it is `CDerivesX {pin := true}` (§83), the three rules gated by
+`lendR` and `nilDead`: it is `CDerivesX {pin := true}` (§83), the two rules gated by
 `hPin : I.pin = true` in `Core/Judgment.lean`, so a rule added to `CDerivesX` is in it. §28's
 BOXED-κ (`effHandleVB`) is in it so, its case in the one Fundamental Property `fundamentalX`
 `handleV_compatCB`.
 
-**`PinLaw`** (`Core/PinLaw.lean`) is a `structure … : Prop` of two schemas: `LendFrame`, the
-relaxed `withborUV` lend's compatibility lemma at every `LendForm` (R1 is the form `ref`), and
-`LoopFrame`, the per-observation lend's (R2). Each is stated at its rule's own premises plus the
-callback's (steps') `SemC`, mentions no depth or holder, and has every quantifier over code a
-quantifier over `CDerivesP` derivations. It is a hypothesis of the theorems that use it. `PinStop`
-and `PinLoop`, the compatibility lemmas of R1 and R2 at the rules' premises alone, are derived
-(`PinLaw.stop`, `PinLaw.loop`), and `pinLaw_iff` shows the two schemas say what they say together.
+**`PinLaw`** (`Core/PinLaw.lean`) is a `structure … : Prop` of one schema, `LendFrame`, the
+relaxed `withborUV` lend's compatibility lemma at every `LendForm` (R1 is the form `ref`). It is
+stated at the rule's own premises plus the callback's `SemC`, mentions no depth or holder, and has
+every quantifier over code a quantifier over `CDerivesP` derivations. It is a hypothesis of the
+theorems that use it. `PinStop`, R1's compatibility lemma at the rule's premises alone, is derived
+(`PinLaw.stop`), and `pinLaw_iff` shows the two say the same.
 
 `LendFrame`'s row premise is `Row.ResumeOC` (§29a), which widens `Row.ResumeO` for the cancel path
 in three ways, and these widen the asserted domain:
@@ -6341,14 +6397,18 @@ carries the list `p` of the relaxed rules used, with where each is used, and is 
     assurance: unconditional
     assurance: PinLaw (R1 at 22:11, 34:11)
 
-`bcc trusted` lists the same under `typing:`, each site with the schema of `PinLaw` it instantiates
-(`LendFrame` at its form, or `LoopFrame`).
+When `main`'s term uses `unbounded_fix` (§20), the line ends `, may not finish (unbounded_fix)`:
+the theorem for that program is the one for the machine with no limit, and it does not claim
+termination.
+
+`bcc trusted` lists the same under `typing:`, each relaxed site with the schema of `PinLaw` it
+instantiates (`LendFrame` at its form).
 The programmer writes nothing.
 
-`bcc check --proved-only` refuses a `main` whose assurance is not `unconditional` (#1125). The
-error is at the first relaxed rule in the source and names each site's hypothesis with its
-research question (#1122): R1 rests on `PinLaw.lendFrame` (`LendFrame`, RQ1), and R2 on
-`PinLaw.loopFrame` (`LoopFrame`, RQ2). No checked program rests on `HandlerLawN`: the checker emits
+`bcc check --proved-only` refuses a `main` whose derivation uses a relaxed rule (#1125); one that
+may not finish is not refused for that. The error is at the first relaxed rule in the source and
+names each site's hypothesis with its research question (#1122): R1 rests on `PinLaw.lendFrame`
+(`LendFrame`, RQ1). No checked program rests on `HandlerLawN`: the checker emits
 no suspending-lend constant (`Const791`), and `fundamentalC_pin` reads no hypothesis but `PinLaw`,
 its handler and `reify` cases being Core's compatibility lemmas. `bcc trusted` cites Core's
 `IORun.every_run` and `IORun.loop_every_run` for `run_io`; they take no hypothesis.
@@ -6367,15 +6427,15 @@ with the counts of `corpus/counts.expected`.
     fundamentalC_pin (hPin : PinLaw) : CDerivesP Δ Γ e j → SemJ Δ Γ e j
     adequacyC_pin, adequacyD_pin, adequacyD_pin_safe (hPin : PinLaw)
     CDerivesP.ofC : CDerives Δ Γ e j → CDerivesP Δ Γ e j
-    PinLaw.stop : PinLaw → PinStop          PinLaw.loop : PinLaw → PinLoop
-    pinLaw_iff : PinLaw ↔ PinStop ∧ PinLoop
+    PinLaw.stop : PinLaw → PinStop          PinLaw.of_stop : PinStop → PinLaw
+    pinLaw_iff : PinLaw ↔ PinStop
 
 `fundamentalC_pin` and `fundamentalC` are instances of one induction, `fundamentalX (hLaw : I.pin =
 true → PinLaw) : CDerivesX I Δ Γ e j → SemJ Δ Γ e j` (§83, `Core/Fundamental.lean`), with
-`lendFrame` at `lendR` (form `ref`) and `loopFrame` at `lendLoopR`, each at the induction hypothesis
-of its callback (steps), and `semC_dead` at `nilDead`; at `{}` its hypothesis is vacuous.
-`CDerivesP.ofC` is `CDerivesX.mono`. `PinLaw.stop` and `PinLaw.loop` follow from it;
-`PinLaw.of_stop_loop` is the converse.
+`lendFrame` at `lendR` (form `ref`), at the induction hypothesis of its callback, and `semC_dead`
+at `nilDead`; at `{}` its hypothesis is vacuous.
+`CDerivesP.ofC` is `CDerivesX.mono`. `PinLaw.stop` follows from it; `PinLaw.of_stop` is the
+converse.
 At the checker: `checkProgram_soundP` (every checked `main` has a `CDerivesP` derivation),
 `checked_sem_pin` and `checked_runs_pin`; `checkProgram_sound`, `checkProgram_tied`,
 `checkProgram_tiedAt`, `checkProgram_letPoly`, `checked_sem`, `checked_runs`,
@@ -6407,8 +6467,7 @@ another), `async-r1-generator.bc` and `async-r1-drain.bc` (§15's self-referenti
 - A derivation that uses a relaxed rule is not claimed tied (decision R): a tied `CDerivesP` is not
   built.
 - What `LendFrame` ranges over (above): kind R of `docs/unsafe.md`.
-- *Not built; §62 is the design that replaces them:* L0 (U3), R2 at the
-  checker (U6), shrinking `PinLaw` (U8; its live analogue is #838, shrinking `HandlerLawN`), and
+- *Not built; §62 is the design that replaces them:* L0 (U3), shrinking `PinLaw` (U8; its live analogue is #838, shrinking `HandlerLawN`), and
   `docs/async-capabilities.md` OQ-1 to OQ-5 as routes to wider relaxed lends. BOXED-κ (U1,
   §28) and `lib/async.bc` (U2, §30) are built.
 
@@ -6422,8 +6481,8 @@ another), `async-r1-generator.bc` and `async-r1-drain.bc` (§15's self-referenti
 of its stopped `await` with `inr ()`, which the task re-raises as `cancelled`; finalisers run with
 the task's region live. Cancellation is level-triggered (Trio-style): the cancelled state belongs to
 the task's scope, and every cancellable wait in a cancelled scope raises `cancelled`. Shielded
-waits ignore it. The kernel gains a marker and two proved rules; `PinLaw` keeps its two schemas,
-its lend schema's row widened (§29).
+waits ignore it. The kernel gains a marker and two proved rules; `PinLaw` gains no schema, and
+its lend schema's row is widened (§29).
 
 ### Typing
 
@@ -6749,7 +6808,7 @@ A recursive group (§20) may be generic. Its members take the **same type parame
   computation whose type is `∀'a⃗ < b⃗. P ⊸ C`, its lifetimes not written, is `M ['ℓ⃗] x`, each `'ℓ`
   read off `x`'s type matched against `P`**, as the lifetime arguments of a call of a generic
   function are (§15). A lifetime `x`'s type does not determine is the meet of the lifetimes in
-  scope. The kernel checks the instantiation against each bound, as at any `.inst`, and refuses one
+  scope, written as §23 says. The kernel checks the instantiation against each bound, as at any `.inst`, and refuses one
   that does not hold. A call of itself is at the group's own type parameters;  `[spec §31]`
 - the abortive branch of a call of itself, `abort[e.0] ()`, is ascribed the member's result when
   the result names none of the group's lifetime parameters; otherwise it is not ascribed, and the
@@ -6901,7 +6960,8 @@ A closure that is not a block argument still performs no operation of a capabili
     handler h[T, …]<'d, …>: E[…], A -> R = { … }
 
 At each `with h { … }`, each lifetime parameter is the meet of the lifetimes in scope there
-(`Δ.meetOfDom`, `dom` of §23), substituted in the handler's types and clauses (`HInfo.lives`,
+(`dom` of §23), written as the shortest of them where the context puts one below all the others
+(`leastOfDom`, §23), substituted in the handler's types and clauses (`HInfo.lives`,
 `hndCtlC`). A clause that keeps its continuation receives it boxed at that lifetime: the site's
 clause tuple is `clausesTyB Σ R d E` (§28) at `d` the meet, and the checker types it by
 `effHandleVB`, whose premises are decided as at §28 (`corpus/reject/spawn-in-unscoped.bc`). A
@@ -6913,7 +6973,9 @@ handler `spawn_in[A]<'d>` (`spawn` boxed at `'d`), `resume_in`, `cancel_in`, `qu
 and `run_in(q, rounds)`, which runs the queue round robin for at most `rounds` rounds, a counted
 loop: a total computation, which runs inside the scope of the borrows its tasks hold. A task still
 pending after the last round is cancelled and `run_in` performs `exhausted()` (`lib/rec.bc`), as a
-recursion that spends its budget does. A borrow `'r` outlives the meet only below a scope of its
+recursion that spends its budget does. A scheduler that runs until no task is pending, inside the
+same borrows, takes no number of rounds: it is `unbounded_fix` (§20), written in the program
+(`run_all` of `corpus/async-workers-unbounded.bc`). A borrow `'r` outlives the meet only below a scope of its
 own (the `Imm` rule is strict, §23), so the tasks are spawned inside a unit cell's borrow, as
 `clo-capture.bc`'s `'w`.
 
@@ -9676,7 +9738,7 @@ the one it was, and its output.
 `Backend2/`, the default of `bcc compile|run`, `bcc interp --stage lir|flat` and `bcc-counts`
 (`--backend old` selects the old backend until it is deleted). The fragment is the programs whose typed term has no effect node
 (`effPerform`, `effRaise`, `effHandle*`, `effThenF`, `effLet` at a nonempty row, `effSub`,
-`lendR`, `lendLoopR`, `nilDead`, the `…U` borrows, `iterate`, `divFuel`, `reify`,
+`lendR`, `nilDead`, the `…U` borrows, `iterate`, `divFuel`, `reify`,
 `bounded_fix`): 222 corpus programs, I/O programs and codata among them. A program outside it is
 refused by the new backend ("outside the pure fragment") and compiled by the old.
 
@@ -12333,7 +12395,7 @@ its standing (assumed, proved by a named theorem, or refuted by a named theorem)
 that take it, and Lean checks each name and standing. The assumed entries are:
 - `HandlerLawN` ≡ `MissingN` (fields `HandleVN`, `HandleVBN`, `ReifyN`; RQ1). Its consumers are
   the chain's `goal791N` and the kernel programs on `Const791` only;
-- `PinLaw` ≡ `PinStop ∧ PinLoop` (`lendFrame`/`LendFrame` RQ1, `loopFrame`/`LoopFrame` RQ2);
+- `PinLaw` ≡ `PinStop` (`lendFrame`/`LendFrame`, RQ1);
 - `WpChainCommutes` (#180);
 - `UnmentionedAbsorbed` (#746 F5).
 
@@ -15066,7 +15128,7 @@ its instances: abbreviations that keep their names, their rules and every statem
     `effRaise`, `effHandleVO` (§28), `effHandleT`, `effHandleL`, and the constants' rule
     `constK` at its kind's row (§3), which is `iterate`'s and `divFuel`'s row and `[]` at every other
     kind. At `none` the premise is `True`.
-  - `pin`: `lendR`, `lendLoopR` and `nilDead` (§29) take `hPin : I.pin = true`. Every other rule
+  - `pin`: `lendR` and `nilDead` (§29) take `hPin : I.pin = true`. Every other rule
     is the same at every index.
   - `I ≤ I'` holds field by field. A tie may be dropped (`some Ξ ≤ none`), and the relaxed rules
     may be enabled (`false ≤ true`). `CDerivesX.mono` states that a derivation at `I` is one at
@@ -15090,8 +15152,8 @@ its instances: abbreviations that keep their names, their rules and every statem
   - `CDerivesAt.toCDerives` is an instance of `mono`.
   - The `CDerives`/`CDerivesAt` pairs `insert_dead` and `append_dead` are one induction each.
 - **B, `pin`.**
-  - The three relaxed rules and their definitions (`NoThunkT`, `Row.ResumeO`, `Row.ResumeOC`,
-    `lendCb`, `lendLoopApp`, …) move to `Core/Judgment.lean`.
+  - The two relaxed rules and their definitions (`NoThunkT`, `Row.ResumeO`, `Row.ResumeOC`,
+    `lendCb`, …) move to `Core/Judgment.lean`.
   - `CDerivesP` becomes an abbreviation and is no longer generated.
   - `PinLaw` (`Core/PinLaw.lean`) is stated before the Fundamental Property, which becomes one
     theorem:
@@ -15101,7 +15163,7 @@ its instances: abbreviations that keep their names, their rules and every statem
     `fundamentalC` is `fundamentalX` at `{}`, where its hypothesis is vacuous; `fundamentalC_pin
     hPin` is it at `{pin := true}`; `CDerivesP.ofC` is `mono`. `Core/PinFundamental.lean` is
     written by hand and holds the corollaries under `PinLaw`.
-  - The merged `insert_dead` and `append_dead` take `I.pin = false`, since R1 and R2 conclude at
+  - The merged `insert_dead` and `append_dead` take `I.pin = false`, since R1 concludes at
     `r : Ref T` alone.
 - **C, the checker.**
   - `TDerivesX I` is generated from `CDerivesX`, with `TDerivesAt Ξ` and `TDerivesP` its
@@ -15120,9 +15182,8 @@ its instances: abbreviations that keep their names, their rules and every statem
 - **`fundamentalC`, `adequacyC`/`adequacyD` and `goal791N_nil`** keep their statements and take
   no hypothesis. `fundamentalN_all` and `goal791N` keep theirs.
 - **The `PinLaw` theorems.** `fundamentalC_pin`, `adequacyC_pin`, `adequacyD_pin`,
-  `adequacyD_pin_safe`, `total_open_pin`, `PinLaw.stop`, `PinLaw.loop` and `pinLaw_iff` keep
-  their statements under `PinLaw`. `PinLaw`, `LendFrame`, `LoopFrame`, `PinStop` and `PinLoop`
-  keep their text. The register (`Core/Assumptions.lean`) lists `fundamentalX` as taking
+  `adequacyD_pin_safe`, `total_open_pin`, `PinLaw.stop` and `pinLaw_iff` are stated under
+  `PinLaw`, of `LendFrame` and `PinStop`. The register (`Core/Assumptions.lean`) lists `fundamentalX` as taking
   `PinLaw` at `I.pin = true`.
 - **Axioms.** Every result's axioms stay within `propext`, `Classical.choice` and `Quot.sound`. A
   changed axiom line inside those is listed, with its reason.
