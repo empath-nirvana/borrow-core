@@ -381,6 +381,8 @@ inductive Const where
   | countTry (S E : VTy)
   /-- `bounded_fix[A, C]`: the fuelled fixed point of SPEC §20. -/
   | boundedFix (A : VTy) (C : CTy)
+  /-- `unbounded_fix[A, C]`: the fixed point with no budget of SPEC §20. -/
+  | unboundedFix (A : VTy) (C : CTy)
   /-- The unwinding borrows of SPEC §19, each at the row `r` of its callback:
   `withbor1u['x, A, B, [r]]`, `withbor2u['x, @b, A, B, [r]]`, `withbor3u[@a, 'x, A, B, [r]]`,
   `withloadu[@a, 'x, A, B, [r]]`, `slice_borrow_mut_u['x, @b, A, B, [r]]`,
@@ -1079,6 +1081,7 @@ def Const.strip : Const → Const
   | .countFold S => .countFold S.strip
   | .countTry S E => .countTry S.strip E.strip
   | .boundedFix A C => .boundedFix A.strip C.strip
+  | .unboundedFix A C => .unboundedFix A.strip C.strip
   | .withbor1U x A B r => .withbor1U x.strip A.strip B.strip r.strip
   | .withbor2U x b A B r => .withbor2U x.strip b.strip A.strip B.strip r.strip
   | .withlocalU x b A B r => .withlocalU x.strip b.strip A.strip B.strip r.strip

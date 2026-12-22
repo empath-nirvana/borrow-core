@@ -71,7 +71,7 @@ theorem dead_append_dead {Γ Γ' : Ctx VTy} (h : Ctx.Dead Γ) (h' : Ctx.Dead Γ'
   | cons _ ih => exact .cons ih
 
 /-- **Weakening** by consumed slots at the end, at every judgment index without the pin rules: R1
-and R2 conclude at `r : Ref T` alone.  `[spec §83]` -/
+concludes at `r : Ref T` alone.  `[spec §83]` -/
 theorem CDerivesX.append_dead {I : JIdx} (hpf : I.pin = false) {Γ' : Ctx VTy} (h' : Ctx.Dead Γ')
     {Δ : LifeCtx}
     {Γ : Ctx VTy} {e : Expr} {j : Jdg} (h : CDerivesX I Δ Γ e j) : CDerivesX I Δ (Γ ++ Γ') e j := by
@@ -134,7 +134,6 @@ theorem CDerivesX.append_dead {I : JIdx} (hpf : I.pin = false) {Γ' : Ctx VTy} (
   | reify S B R res hAt hS hcl hres hΓ _ => exact .reify S B R res hAt hS hcl hres (deadP_append h' hΓ)
   | letPoly b hcl hV _ _ ihN => exact .letPoly b hcl hV ihN
   | lendR hPin => exact absurd (hpf.symm.trans hPin) Bool.false_ne_true
-  | lendLoopR hPin => exact absurd (hpf.symm.trans hPin) Bool.false_ne_true
   | nilDead hPin => exact absurd (hpf.symm.trans hPin) Bool.false_ne_true
 
 /-- **Weakening** by consumed slots at the end. -/

@@ -214,7 +214,7 @@ theorem live_insert (hd : Ctx.Dead Γd) {P : Slot VTy → Prop} {Γa Γb : Ctx V
 
 /-- **Weakening by consumed slots inside a context**, at every judgment index without the pin
 rules: a derivation at `Γa ++ Γb` is one at `Γa ++ Γd ++ Γb` for dead `Γd`, the term's variables
-past `Γa` shifted past `Γd`. A tie is on rows, which the shift leaves alone. R1 and R2 conclude at
+past `Γa` shifted past `Γd`. A tie is on rows, which the shift leaves alone. R1 concludes at
 `r : Ref T` alone, so the pin rules are excluded.  `[spec §3, §19, §83]` -/
 theorem CDerivesX.insert_dead {I : JIdx} (hpf : I.pin = false) (hd : Ctx.Dead Γd) {Δ : LifeCtx}
     {Γ₀ : Ctx VTy}
@@ -424,7 +424,6 @@ theorem CDerivesX.insert_dead {I : JIdx} (hpf : I.pin = false) (hd : Ctx.Dead Γ
       rw [hb]
       exact .letPoly b hcl hV eN
   | lendR hPin => exact absurd (hpf.symm.trans hPin) Bool.false_ne_true
-  | lendLoopR hPin => exact absurd (hpf.symm.trans hPin) Bool.false_ne_true
   | nilDead hPin => exact absurd (hpf.symm.trans hPin) Bool.false_ne_true
 
 /-- **Weakening by consumed slots inside a context**: a derivation at `Γa ++ Γb` is one at

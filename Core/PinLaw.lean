@@ -5,25 +5,21 @@ import Core.JudgmentElim
 
 `docs/async-capabilities.md` §4. A borrow held across a suspension is believed sound because the
 place does not move: the suspension may be read as ending the lend and the resumption as lending
-the place again at a fresh lifetime. `PinLaw` asserts two schemas, one per shape of relaxed rule
-that relies on this, and nothing more:
+the place again at a fresh lifetime. `PinLaw` asserts one schema, for the relaxed rule that relies
+on this, and nothing more:
 
 * `LendFrame`: the relaxed `withborUV` lend at every `LendForm`, whose callback is typed and in
   the relation at a row of resuming operations and the cancel path's cancellable wait and cancel
   target (`Row.ResumeOC`, SPEC §29a), is in the kernel's relation at `F_Σ (P ⊗ B)`. Its one form is
   `ref`, R1 (`lendR`): `Ref T` lent as `Mut 'x T`.
-* `LoopFrame`: R2 (`lendLoopR`), the per-observation `imm` lend whose state may hold views of the
-  place, its steps typed and in the relation, is in the kernel's relation at
-  `U(Loop (Ref A ⊗ B) (Ref A ⊗ R))`.
-Neither mentions a depth or a holder: a lend nested in a callback is part of the callback's
-derivation. Each is stated at its rule's own premises plus the relations of its premises' code,
+It mentions no depth and no holder: a lend nested in a callback is part of the callback's
+derivation. It is stated at its rule's own premises plus the relations of its premises' code,
 with every quantifier over code a quantifier over `CDerivesP` derivations: no statement here is
 pointwise over configurations. The hypothesis is tested by running programs that use the rules
 (`docs/async-capabilities.md` §6), not proved.
 
-`PinStop` and `PinLoop`, R1's and R2's compatibility lemmas at the rules' premises alone, are
-stated here and derived from the schemas in `Core/PinFundamental.lean` (`PinLaw.stop`,
-`PinLaw.loop`), where `pinLaw_iff` shows the two schemas say what the two lemmas say together.
+`PinStop`, R1's compatibility lemma at the rule's premises alone, is stated here and derived from the
+schema in `Core/PinFundamental.lean` (`PinLaw.stop`), where `pinLaw_iff` shows the two say the same.
 -/
 
 noncomputable section
@@ -54,26 +50,6 @@ def PinStop : Prop :=
       (.app (.app (.val (withborUV d)) (.var 0)) (.val (lendCb M)))
       (CTy.effOf S (.tensor (.ref T) B))
 
-/-- **PinLoop.** R2's compatibility lemma, as a `Prop`: the per-observation `imm` lend of
-`r : Ref A` whose steps `N`, `K` and first state `s₀` are typed in `CDerivesP`, the state at a type
-`S` that may mention the lend's lifetime, is in the kernel's relation at
-`U(Loop (Ref A ⊗ B) (Ref A ⊗ R))`. Its content is Law 2 at an observation boundary: at the end of
-each observation the `imm` lend is ended with the state holding views of the place, and the next
-observation re-lends the place at a fresh lifetime, at which the state is again in the relation
-because it was built by typed code. Derived from `LoopFrame` (`PinLaw.loop`). -/
-def PinLoop : Prop :=
-  ∀ (Δ : LifeCtx) (x : LifeVar) (A S B R : VTy) (N K s0 : Expr),
-    Δ.find? x = none → Δ.meetOfDom.mentions x = false →
-    (∀ y u, Δ.find? y = some u → u.mentions x = false) →
-    ¬ VFree x A → ¬ VFree x B → ¬ VFree x R → NoThunkT B → NoThunkT R → VScoped Δ A →
-    closedAt 1 N = true → closedAt 1 K = true → closedAt 0 s0 = true →
-    CDerivesP (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] N
-      (.comp (.ret (.sum B S))) →
-    CDerivesP (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] K (.comp (.ret R)) →
-    CDerivesP (Δ.extend x Δ.meetOfDom) [] s0 (.val S) →
-    SemC (ℍ := ℍ) Δ [⟨.ref A, true⟩] (lendLoopApp A B R N K s0)
-      (CTy.loop (.tensor (.ref A) B) (.tensor (.ref A) R))
-
 /-! ### The lend schemas -/
 
 /-- The lend forms of the relaxed `withborUV` lend: the place's type `P`, the view `V` the
@@ -103,34 +79,11 @@ def LendFrame : Prop :=
       (.app (.app (.val (withborUV d)) (.var 0)) (.val (lendCb M)))
       (CTy.effOf S (.tensor P B))
 
-/-- **LoopFrame.** The per-observation `imm` lend's compatibility lemma: the lend of `r : Ref A`
-whose steps `N`, `K` and first state `s₀` are typed in `CDerivesP` and in the relation, the
-state at a type `S` that may mention the lend's lifetime, is in the kernel's relation at
-`U(Loop (Ref A ⊗ B) (Ref A ⊗ R))`. -/
-def LoopFrame : Prop :=
-  ∀ (Δ : LifeCtx) (x : LifeVar) (A S B R : VTy) (N K s0 : Expr),
-    Δ.find? x = none → Δ.meetOfDom.mentions x = false →
-    (∀ y u, Δ.find? y = some u → u.mentions x = false) →
-    ¬ VFree x A → ¬ VFree x B → ¬ VFree x R → NoThunkT B → NoThunkT R → VScoped Δ A →
-    closedAt 1 N = true → closedAt 1 K = true → closedAt 0 s0 = true →
-    CDerivesP (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] N
-      (.comp (.ret (.sum B S))) →
-    CDerivesP (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] K (.comp (.ret R)) →
-    CDerivesP (Δ.extend x Δ.meetOfDom) [] s0 (.val S) →
-    SemC (ℍ := ℍ) (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] N
-      (.ret (.sum B S)) →
-    SemC (ℍ := ℍ) (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] K (.ret R) →
-    SemV (ℍ := ℍ) (Δ.extend x Δ.meetOfDom) [] s0 S →
-    SemC (ℍ := ℍ) Δ [⟨.ref A, true⟩] (lendLoopApp A B R N K s0)
-      (CTy.loop (.tensor (.ref A) B) (.tensor (.ref A) R))
-
-/-- **PinLaw**: the one named assumption, two schemas. Each is stated over `CDerivesP`
-derivations and their relations only. -/
+/-- **PinLaw**: the one named assumption. It is stated over `CDerivesP` derivations and their
+relations only. -/
 structure PinLaw : Prop where
   /-- The relaxed lend, at every `LendForm`, is in the relation. -/
   lendFrame : LendFrame (ℍ := ℍ)
-  /-- The per-observation lend over a loop whose state holds the borrow is in the relation. -/
-  loopFrame : LoopFrame (ℍ := ℍ)
 
 /-! ### The rows a relaxed lend admits
 

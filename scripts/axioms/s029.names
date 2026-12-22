@@ -6,8 +6,7 @@ BoCa.Fig16.LogRel.Core.adequacyD_pin
 BoCa.Fig16.LogRel.Core.adequacyD_pin_safe
 BoCa.Fig16.LogRel.Core.total_open_pin
 BoCa.Fig16.LogRel.Core.PinLaw.stop
-BoCa.Fig16.LogRel.Core.PinLaw.loop
-BoCa.Fig16.LogRel.Core.PinLaw.of_stop_loop
+BoCa.Fig16.LogRel.Core.PinLaw.of_stop
 BoCa.Fig16.LogRel.Core.pinLaw_iff
 BoCa.Fig16.LogRel.Core.resumeO_await_yield
 BoCa.Fig16.LogRel.Core.not_resumeO_raise

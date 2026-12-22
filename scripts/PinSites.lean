@@ -117,6 +117,7 @@ def sites : List (Name × List Name) := [
   -- A work's captured slots: `dup` copies of its evidence, persistent (`[handle]`'s `DeadP`). [spec §71]
   (`Backend2.ensureWork, [`Backend2.CopyRule.dup]),
   (`Backend2.genFix, [`Backend2.ConsumeRule.dead, `Backend2.CopyRule.dup]),
+  (`Backend2.genUFix, [`Backend2.CopyRule.dup]),
   (`Backend2.genFoldRev, [`Backend2.ConsumeRule.dead, `Backend2.CopyRule.dup]),
   (`Backend2.genKap, [`Backend2.ConsumeRule.dead]),
   (`Backend2.genLendU, [`Backend2.ConsumeRule.dead]),
@@ -174,6 +175,7 @@ def sites : List (Name × List Name) := [
   (`Backend.Clos.finNormal, [`Backend.Clos.Licence.abort]),
   (`Backend.Clos.finalise, [`Backend.Clos.Licence.word, `Backend.Clos.Licence.payload]),
   (`Backend.Clos.fixValue, [`Backend.Clos.Licence.word, `Backend.Clos.Licence.step]),
+  (`Backend.Clos.ufixValue, [`Backend.Clos.Licence.step]),
   (`Backend.Clos.ioValue, [`Backend.Clos.Licence.word]),
   (`Backend.Clos.kapBody, [`Backend.Clos.Licence.word, `Backend.Clos.Licence.clauses,
     `Backend.Clos.Licence.payload]),

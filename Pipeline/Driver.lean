@@ -171,6 +171,9 @@ each relaxed rule the derivation uses. A program run through `run_io` (`loops` i
 at its checked wrapper: Core's `IORun.every_run`, or its loop form, which take no hypothesis.
 `[spec §29, §72]` -/
 def typingReport (c : Frontend.Check.Checked) (loops : Option Bool := none) : String :=
+  (if c.e.unbounded then (· ++ "\nunbounded_fix: main may not finish; it never goes wrong and leaves " ++
+    "nothing behind where it does, at every run with no limit (unbounded_safe, Core/Unbounded.lean)")
+   else id) <|
   match c.pins with
   | [] => "typing: unconditional: a CDerives derivation (fundamentalC, adequacyD)" ++
     match loops with
@@ -179,11 +182,9 @@ def typingReport (c : Frontend.Check.Checked) (loops : Option Bool := none) : St
     | none => ""
   | ps =>
     let ps := ps.eraseDups
-    let field (r : String) : String :=
-      if r == "R2" then "LoopFrame (PinLaw.loopFrame)" else "LendFrame at ref (PinLaw.lendFrame)"
     "typing: PinLaw (Core/PinLaw.lean), the hypothesis of fundamentalC_pin and adequacyD_pin: " ++
       s!"{ps.length} site{if ps.length == 1 then "" else "s"}" ++
-      String.join (ps.map fun q => s!"\n  {q.rule} at {q.line}:{q.col}: {field q.rule}")
+      String.join (ps.map fun q => s!"\n  {q.rule} at {q.line}:{q.col}: LendFrame at ref (PinLaw.lendFrame)")
 
 /-- The program's trusted boundaries (`bcc trusted`).  `[spec §11, §29]` -/
 def trusted (file src : String) : Except String String := do

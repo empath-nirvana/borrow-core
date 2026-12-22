@@ -57,6 +57,10 @@ structure Host where
   truncSat : (i : IWidth) → (f : FWidth) → Sx → f.width.bits → i.width.bits
   demote  : UInt64 → UInt32
   promote : UInt32 → UInt64
+  /-- The depth at which `unbounded_fix` stops. Every theorem over a host is at a finite limit;
+  the machine with no limit is what the hosts agree on once the limit is large enough
+  (`Core/Unbounded.lean`).  `[spec §20]` -/
+  fixLimit : Nat
 
 /-- The machine runs at the host `ℍ`.  `[spec §8]` -/
 class HostIs (ℍ : outParam Host) : Prop where
@@ -324,6 +328,7 @@ def wasmHost : Host where
   truncSat := PrimF.truncSat
   demote := PrimF.demote .canonical
   promote := PrimF.promote .canonical
+  fixLimit := 2 ^ 64
 
 /-- `wasmHost` with the NaN an arithmetic float operation answers resolved by `r`.
     `[spec §37]` -/

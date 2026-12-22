@@ -97,6 +97,13 @@ def capKind : String → HostKind
 
 def capTy (sp : Span) (c : String) : VTy := .ref sp (.handle sp (capKind c))
 
+/-- The meet of the lifetimes in scope (`dom`), by its shortest name: the lifetime that the context
+puts below every other, where there is one. A function declared `<'r, 'd < 'r>` can then name in its
+type the bound that a handler or a call in its body is given.  `[spec §23, §32]` -/
+def leastOfDom (Δ : BoCa.Lifetime.LifeCtx) : BoCa.Lifetime.Life :=
+  ((Δ.entries.map fun (x, _) => BoCa.Lifetime.Life.var x).find?
+    fun a => BoCa.Fig16.LogRel.Core.Check.leB Δ a Δ.meetOfDom).getD Δ.meetOfDom
+
 /-! ### Lending a capability to one call -/
 
 mutual
@@ -4721,7 +4728,7 @@ def surfC : Nat → TCx → Option CCTy → Comp → DM Comp
           let m := (matchV m₀ 0 P T).getD m₀
           let mut g := M'
           for v in vs do
-            let l := (m.life.lookup v).getD c.Δ.meetOfDom
+            let l := (m.life.lookup v).getD (leastOfDom c.Δ)
             g := .inst sp g (← c.surfaceL sp l)
           pure (.app sp g x)
         | _, _ => pure (.app sp M' x)
@@ -4930,7 +4937,7 @@ def hndCtlC : Nat → TCx → Span → HInfo → Val → Val → Val → Comp �
       ⟨sp, s!"the handler `{i₀.name}`: {what} does not have the type its declaration gives it"⟩
     -- The handler's lifetime parameters, each the meet of the lifetimes in scope here (`dom`), in
     -- its types and clauses; a kept continuation is boxed at the first (SPEC §32).  `[spec §32]`
-    let dL := c.Δ.meetOfDom
+    let dL := leastOfDom c.Δ
     let dS ← (c.surfaceL sp dL : Except Error Life)
     let σL : List (String × Life) := i₀.lives.map (·, dS)
     let lv (A : VTy) : VTy := if σL.isEmpty then A else A.renameLife (substLives σL)
@@ -6250,7 +6257,7 @@ def genericCall : Nat → TCx → Span → Option CVTy → Val → Val → Optio
         if c.Δ.entries.isEmpty then
           throw ⟨sp, s!"the lifetime `{lname v}` of `{fname}` is not determined by its arguments " ++
             s!"here: write it, `{writeLives fname}"⟩
-        m := { m with life := (v, c.Δ.meetOfDom) :: m.life }
+        m := { m with life := (v, leastOfDom c.Δ) :: m.life }
     -- The callee at its type arguments.
     let mut extras : List BoCa.Lifetime.LifeVar := []
     let base ← match head with

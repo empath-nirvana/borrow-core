@@ -128,8 +128,6 @@ inductive TDerivesX (I : JIdx) : LifeCtx → Ctx VTy → TExpr → Jdg → Prop 
       TDerivesX I Δ Γ (TExpr.letPoly (info := info) (jdg := (.comp C)) (C := C) (j := j) (tV := tV) (tN := tN)) (.comp C)
   | lendR {Δ : LifeCtx} {info : TInfo} {td tM : TExpr} {x : LifeVar} {b : Lifetime.Life} {T B : VTy} {S : Row} (hPin : I.pin = true) (hb : Δ.Defines b) (hx : Δ.find? x = none) (hbx : b.mentions x = false) (hΔx : ∀ y u, Δ.find? y = some u → u.mentions x = false) (hT : ¬ VFree x T) (hB : ¬ VFree x B) (hBn : NoThunkT B) (hside : ∃ b', Δ.Defines b' ∧ VOutlivesLe Δ b' T) (hS : Row.ResumeOC S x) (hM1 : closedAt 1 (tM.erase) = true) (hcb : closedAt 0 (lendCb (tM.erase)).1 = true) (hdc : closedAt 0 (td.erase) = true) (hd : TDerivesX I Δ [] td (.val (.lolli (.ref T) .unit))) (hM : TDerivesX I (Δ.extend x b) [⟨.mut (.var x) T, true⟩] tM (.comp (CTy.effOf S (.box (.var x) B)))) :
       TDerivesX I Δ [⟨.ref T, true⟩] (TExpr.lendR (info := info) (jdg := (.comp (CTy.effOf S (.tensor (.ref T) B)))) (x := x) (b := b) (T := T) (B := B) (S := S) (td := td) (tM := tM)) (.comp (CTy.effOf S (.tensor (.ref T) B)))
-  | lendLoopR {Δ : LifeCtx} {info : TInfo} {tN tK ts0 : TExpr} {x : LifeVar} {A S B R : VTy} (hPin : I.pin = true) (hx : Δ.find? x = none) (hbx : Δ.meetOfDom.mentions x = false) (hΔx : ∀ y u, Δ.find? y = some u → u.mentions x = false) (hA : ¬ VFree x A) (hB : ¬ VFree x B) (hR : ¬ VFree x R) (hBn : NoThunkT B) (hRn : NoThunkT R) (hsc : VScoped Δ A) (hN1 : closedAt 1 (tN.erase) = true) (hK1 : closedAt 1 (tK.erase) = true) (hs0c : closedAt 0 (ts0.erase) = true) (hN : TDerivesX I (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] tN (.comp (.ret (.sum B S)))) (hK : TDerivesX I (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] tK (.comp (.ret R))) (hs0 : TDerivesX I (Δ.extend x Δ.meetOfDom) [] ts0 (.val S)) :
-      TDerivesX I Δ [⟨.ref A, true⟩] (TExpr.lendLoopR (info := info) (jdg := (.comp (CTy.loop (.tensor (.ref A) B) (.tensor (.ref A) R)))) (x := x) (A := A) (S := S) (B := B) (R := R) (tN := tN) (tK := tK) (ts0 := ts0)) (.comp (CTy.loop (.tensor (.ref A) B) (.tensor (.ref A) R)))
   | nilDead {Δ : LifeCtx} {info : TInfo} {t : TExpr} {Γ : Ctx VTy} {j : Jdg} (hPin : I.pin = true) (hΓ : Ctx.Dead Γ) (h : TDerivesX I Δ [] t j) :
       TDerivesX I Δ Γ (TExpr.nilDead (info := info) (jdg := j) (j := j) (t := t)) j
   /-- **Derived**: the consume of `A` (`consume_wf`). -/
@@ -635,10 +633,6 @@ theorem TDerivesP.lendR {Δ : LifeCtx} {info : TInfo} {td tM : TExpr} {x : LifeV
     TDerivesP Δ [⟨.ref T, true⟩] (TExpr.lendR (info := info) (jdg := (.comp (CTy.effOf S (.tensor (.ref T) B)))) (x := x) (b := b) (T := T) (B := B) (S := S) (td := td) (tM := tM)) (.comp (CTy.effOf S (.tensor (.ref T) B))) :=
   TDerivesX.lendR (I := {pin := true}) (Δ := Δ) (info := info) (td := td) (tM := tM) (x := x) (b := b) (T := T) (B := B) (S := S) (hPin := rfl) (hb := hb) (hx := hx) (hbx := hbx) (hΔx := hΔx) (hT := hT) (hB := hB) (hBn := hBn) (hside := hside) (hS := hS) (hM1 := hM1) (hcb := hcb) (hdc := hdc) (hd := hd) (hM := hM)
 
-theorem TDerivesP.lendLoopR {Δ : LifeCtx} {info : TInfo} {tN tK ts0 : TExpr} {x : LifeVar} {A S B R : VTy} (hx : Δ.find? x = none) (hbx : Δ.meetOfDom.mentions x = false) (hΔx : ∀ y u, Δ.find? y = some u → u.mentions x = false) (hA : ¬ VFree x A) (hB : ¬ VFree x B) (hR : ¬ VFree x R) (hBn : NoThunkT B) (hRn : NoThunkT R) (hsc : VScoped Δ A) (hN1 : closedAt 1 (tN.erase) = true) (hK1 : closedAt 1 (tK.erase) = true) (hs0c : closedAt 0 (ts0.erase) = true) (hN : TDerivesP (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] tN (.comp (.ret (.sum B S)))) (hK : TDerivesP (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] tK (.comp (.ret R))) (hs0 : TDerivesP (Δ.extend x Δ.meetOfDom) [] ts0 (.val S)) :
-    TDerivesP Δ [⟨.ref A, true⟩] (TExpr.lendLoopR (info := info) (jdg := (.comp (CTy.loop (.tensor (.ref A) B) (.tensor (.ref A) R)))) (x := x) (A := A) (S := S) (B := B) (R := R) (tN := tN) (tK := tK) (ts0 := ts0)) (.comp (CTy.loop (.tensor (.ref A) B) (.tensor (.ref A) R))) :=
-  TDerivesX.lendLoopR (I := {pin := true}) (Δ := Δ) (info := info) (tN := tN) (tK := tK) (ts0 := ts0) (x := x) (A := A) (S := S) (B := B) (R := R) (hPin := rfl) (hx := hx) (hbx := hbx) (hΔx := hΔx) (hA := hA) (hB := hB) (hR := hR) (hBn := hBn) (hRn := hRn) (hsc := hsc) (hN1 := hN1) (hK1 := hK1) (hs0c := hs0c) (hN := hN) (hK := hK) (hs0 := hs0)
-
 theorem TDerivesP.nilDead {Δ : LifeCtx} {info : TInfo} {t : TExpr} {Γ : Ctx VTy} {j : Jdg} (hΓ : Ctx.Dead Γ) (h : TDerivesP Δ [] t j) :
     TDerivesP Δ Γ (TExpr.nilDead (info := info) (jdg := j) (j := j) (t := t)) j :=
   TDerivesX.nilDead (I := {pin := true}) (Δ := Δ) (info := info) (t := t) (Γ := Γ) (j := j) (hPin := rfl) (hΓ := hΓ) (h := h)
@@ -860,9 +854,6 @@ theorem TDerivesX.erase {I : JIdx} {Δ : LifeCtx} {Γ : Ctx VTy} {t : TExpr} {j 
   | lendR a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 ih0 ih1 =>
       dsimp only [TExpr.erase]
       exact CDerivesX.lendR a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 ih0 ih1
-  | lendLoopR a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 ih0 ih1 ih2 =>
-      dsimp only [TExpr.erase]
-      exact CDerivesX.lendLoopR a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 ih0 ih1 ih2
   | nilDead a0 a1 a2 ih0 =>
       dsimp only [TExpr.erase]
       exact CDerivesX.nilDead a0 a1 ih0
@@ -936,7 +927,6 @@ theorem TDerivesX.mono {I I' : JIdx} (hI : I ≤ I') {Δ : LifeCtx} {Γ : Ctx VT
   | effHandleL a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 ih0 ih1 => exact TDerivesX.effHandleL (hI.rowOK a0) a1 a2 a3 a4 a5 a6 a7 ih0 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 ih1 a20
   | letPoly a0 a1 a2 a3 a4 a5 ih0 ih1 => exact TDerivesX.letPoly a0 a1 ih0 a3 ih1 a5
   | lendR a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 ih0 ih1 => exact TDerivesX.lendR (hI.pinOK a0) a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 ih0 ih1
-  | lendLoopR a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 ih0 ih1 ih2 => exact TDerivesX.lendLoopR (hI.pinOK a0) a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 ih0 ih1 ih2
   | nilDead a0 a1 a2 ih0 => exact TDerivesX.nilDead (hI.pinOK a0) a1 ih0
   | consume hA hc he hΓ => exact .consume hA hc he hΓ
   | withlocal k x hΓ hk => exact .withlocal k x hΓ hk

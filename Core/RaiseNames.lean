@@ -977,6 +977,14 @@ theorem raiseOK_head (hP0 : ¬ P 0) {μ μ' : Heap} {a a' : Expr} (h : Head (ℍ
       · exact trivial
       · exact (raiseOK_primApp (by decide) (by decide) _).2
           ⟨raiseOK_val_shift hs 1 0, raiseOK_lit _, trivial⟩
+  | unboundedFix s' d a =>
+      have h1 := (raiseOK_primApp (by simp) (by simp) _).1 ha
+      have hs : s'.1.RaiseOK P := h1.1
+      have hk : a.1.RaiseOK P := h1.2
+      refine ⟨raiseOK_app_val hs ⟨?_, hk⟩, hμ⟩
+      simp only [ufixSelf]; split
+      · exact trivial
+      · exact (raiseOK_primApp (by simp) (by simp) _).2 ⟨raiseOK_val_shift hs 1 0, trivial⟩
   | iterate f s' =>
       have h1 := (raiseOK_primApp (by decide) (by decide) _).1 ha
       have hf : f.1.RaiseOK P := h1.1

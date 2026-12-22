@@ -1909,7 +1909,50 @@ theorem boundedFix_compatN {Δ : LifeCtx} {Γ : Ctx VTy} {A : VTy} {C : CTy} (h�
     ⟨fixSelf s kk, a, PMap.empty, τ, rfl, compS_empty_left τ,
       fixSelfN_valid s hs _ kk rfl Θ' k le_rfl, ha⟩ hcon
 
+/-- **The unbounded self-reference** (Core's `ufixSelf_valid`), by induction on the distance to the
+host's limit. -/
+theorem ufixSelfN_valid {A : VTy} {C : CTy} {δ : LSub} {Θ₀ : LocTy} {n₀ : Nat} (s : Val)
+    (hs : vN (ℍ := ℍ) (fixStepTy A C) δ Θ₀ n₀ s PMap.empty) :
+    ∀ (m d : Nat), ℍ.fixLimit - d = m → ∀ (Θ : LocTy) (n : Nat), n ≤ n₀ →
+      vN (ℍ := ℍ) (fixSelfTy A C) δ Θ n (ufixSelf ℍ.fixLimit s d) PMap.empty := by
+  intro m
+  induction m with
+  | zero =>
+      intro d hd Θ n _
+      unfold ufixSelf
+      rw [if_pos (by omega)]
+      exact Or.inl ⟨Val.unit, rfl, rfl, rfl⟩
+  | succ j ih =>
+      intro d hd Θ n hn
+      unfold ufixSelf
+      rw [if_neg (by omega)]
+      refine Or.inr ⟨_, rfl, rfl, fun Θ' _ hΘ' _ _ ls' c' k' hk' x ρx ρ' hc hx hcon => ?_⟩
+      obtain rfl := eq_of_compS_empty_left hc
+      refine cN_head C δ Θ' hΘ'.1 c' k' ls' ρ' .hole _ _ (fun μ => Head.beta μ _ x) rfl ?_
+      simp only [Kont.plug]
+      rw [ufixSelf_body_subst]
+      refine cN_head C δ Θ' hΘ'.1 c' k' ls' ρ' .hole _ _
+        (fun μ => Head.unboundedFix μ s (d + 1) x) rfl ?_
+      exact hs.2 Θ' (LocTy.extR_empty Θ₀ Θ') hΘ' c' (consistentX_empty c') ls' c' k' (by omega)
+        (Val.pair (ufixSelf ℍ.fixLimit s (d + 1)) x) ρ' ρ' (compS_empty_left ρ')
+        ⟨ufixSelf ℍ.fixLimit s (d + 1), x, PMap.empty, ρ', rfl, compS_empty_left ρ',
+          ih (d + 1) (by omega) Θ' k' (by omega), hx⟩ hcon
 
+/-- **`unbounded_fix` at `SemJN`** (Core's `unboundedFix_compatX`). -/
+theorem unboundedFix_compatN {Δ : LifeCtx} {Γ : Ctx VTy} {A : VTy} {C : CTy} (hΓ : Ctx.DeadP Γ) :
+    SemJN (ℍ := ℍ) Δ Γ (.val (.prim (.unboundedFix 0))) (.val (unboundedFixTy A C)) := by
+  refine sem_constN (v := Val.prim (.unboundedFix 0)) hΓ rfl fun δ Θ n _ _ => ⟨rfl, ?_⟩
+  intro Θ' _ hΘ' _ _ ls' c'' k _ v σ τ hcomp hv hcon
+  obtain rfl := eq_of_compS_empty_left hcomp
+  obtain ⟨s, a, σ₁, σ₂, rfl, hc, hs, ha⟩ := hv
+  have e₁ : σ₁ = PMap.empty := hs.1
+  subst e₁
+  obtain rfl := eq_of_compS_empty_left hc
+  refine cN_head C δ Θ' hΘ'.1 c'' k ls' τ .hole _ _ (fun μ => Head.unboundedFix μ s 0 a) rfl ?_
+  exact hs.2 Θ' (LocTy.extR_refl _ _) hΘ' c'' (consistentX_empty c'') ls' c'' k le_rfl
+    (Val.pair (ufixSelf ℍ.fixLimit s 0) a) τ τ (compS_empty_left τ)
+    ⟨ufixSelf ℍ.fixLimit s 0, a, PMap.empty, τ, rfl, compS_empty_left τ,
+      ufixSelfN_valid s hs _ 0 rfl Θ' k le_rfl, ha⟩ hcon
 
 end BoCa.Fig16.LogRel.Core.Chain.SI.Goal791N
 

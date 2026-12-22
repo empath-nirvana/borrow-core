@@ -1,0 +1,7 @@
+-- SPEC §20: the unbounded fixed point, and safety on the machine with no limit
+BoCa.Fig16.LogRel.Core.unboundedFix_compatX
+BoCa.Fig16.LogRel.Core.stepU_unboundedFix
+BoCa.Fig16.LogRel.Core.StepsU.eventually
+BoCa.Fig16.LogRel.Core.unbounded_of_limits
+BoCa.Fig16.LogRel.Core.unbounded_safe
+BoCa.Fig16.LogRel.Core.unbounded_safe_pin

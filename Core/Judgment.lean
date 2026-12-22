@@ -6,7 +6,7 @@ import Core.Arrays
 import Core.SliceOps
 import Core.SliceCopy
 import Core.CountFold
-import Core.BoundedFix
+import Core.UnboundedFix
 import Core.FoldReuse
 import Core.FoldOwnG
 import Core.Nu
@@ -31,7 +31,7 @@ across a rule's premises and its conclusion:
   `divFuel`, `reify`, `effPerform`, `effAwait`, `effRaise`, `effHandleV`, `effHandleVB`,
   `effHandleT`, `effHandleL`) hold that row tied to the effect context `Ξ` (`RowAt`, decision R);
   at `none` the premise is `True`.
-* `pin`: the relaxed rules `lendR` (R1), `lendLoopR` (R2) and `nilDead` (SPEC §29) take
+* `pin`: the relaxed rules `lendR` (R1) and `nilDead` (SPEC §29) take
   `hPin : I.pin = true`; their soundness is `PinLaw` (`Core/PinLaw.lean`), a hypothesis of
   `fundamentalX` at `I.pin = true` only.
 
@@ -74,7 +74,7 @@ def RowAt (Ξ : EffCtx) (S : Row) : Prop :=
 
 /-- A judgment index: the gating premises of `CDerivesX`.  `ties`: the effect context the
 operation and handler rules' rows are tied to, if any.  `pin`: whether the relaxed rules
-`lendR`, `lendLoopR` and `nilDead` (SPEC §29) are admitted.  `[spec §3, §19, §29, §83]` -/
+`lendR` and `nilDead` (SPEC §29) are admitted.  `[spec §3, §19, §29, §83]` -/
 structure JIdx where
   ties : Option EffCtx := none
   pin : Bool := false
@@ -110,7 +110,7 @@ theorem JIdx.rowOK_nil : ∀ I : JIdx, I.RowOK []
 
 /-! ### The relaxed rules' terms and rows  `[spec §29]`
 
-What `lendR` (R1) and `lendLoopR` (R2) are stated at. -/
+What `lendR` (R1) is stated at. -/
 
 noncomputable section
 
@@ -162,43 +162,6 @@ theorem Row.ResumeO.toC {S : Row} {x : LifeVar} (h : Row.ResumeO S x) : Row.Resu
 
 /-- A lend's callback `Λ. λm. M`. -/
 def lendCb (M : Expr) : Val := ⟨.lam (.lam M), .lam⟩
-
-/-! ### R2's term: `loop_lend_imm` / `loop_lend_mut`
-
-`lendLoopE C` is the erasure of the per-observation lend (`lib/lend.bc`, `LoopBorrow`), at the
-loop body `C` that `unfold` coiterates. The `imm` and `mut` combinators erase to this one term:
-`withbor` (1) and (2) differ only in typing. `experiments/AsyncCap/AsyncCap/LoopTerm.lean` checks
-that it is `bcc`'s erasure of both at a monomorphic instance. -/
-
-/-- `withbor`'s body, `λr. λf. (r, f () r)`, as the elaborator inlines it. -/
-def wbInl : Expr :=
-  .lam (.lam (.pair (.var 1) (.app (.app (.var 0) .unit) (.var 1))))
-
-/-- The step `λp. λo. case o {inj₁ _. next | inj₂ _. close}` of `unfold`, under `(nx, cl)`. -/
-def lendStepE : Expr :=
-  .lam (.lam (.case (.var 0)
-    (.seq (.var 0) (.letpair (.var 2)
-      (.app
-        (.lam (.letpair (.var 0) (.case (.var 0)
-          (.inj₁ (.pair (.var 2) (.var 0)))
-          (.inj₂ (.pair (.var 2) (.var 0))))))
-        (.app (.app wbInl (.var 1))
-          (.lam (.lam (.app (.app (.var 8) .unit) (.pair (.var 0) (.var 2)))))))))
-    (.seq (.var 0) (.letpair (.var 2)
-      (.app (.app wbInl (.var 1))
-        (.lam (.lam (.app (.app (.var 7) .unit) (.pair (.var 0) (.var 2))))))))))
-
-/-- `λ(nx, cl). unfold_C step`: the per-observation lend, at `unfold`'s body `C`. -/
-def lendLoopE (C : CTy) : Expr :=
-  .lam (.letpair (.var 0) (.app (unfoldV C).1 lendStepE))
-
-/-- The loop body of R2's result, `F((Ref A ⊗ B) ⊕ X) & F (Ref A ⊗ R)`. -/
-abbrev lendLoopBody (A B R : VTy) : CTy := CTy.loopBody (.tensor (.ref A) B) (.tensor (.ref A) R)
-
-/-- R2's term at `r : Ref A`: `f ← lend_loop (Λ. λp. N, Λ. λp. K); q ← return (r, s₀); f q`. -/
-def lendLoopApp (A B R : VTy) (N K s0 : Expr) : Expr :=
-  bindE (.app (lendLoopE (lendLoopBody A B R)) (.pair (lendCb N).1 (lendCb K).1))
-    (bindE (.pair (.var 1) s0) (.app (.var 1) (.var 0)))
 
 end
 
@@ -607,32 +570,8 @@ inductive CDerivesX (I : JIdx) : LifeCtx → Ctx VTy → Expr → Jdg → Prop w
         (.comp (CTy.effOf S (.box (.var x) B)))) :
       CDerivesX I Δ [⟨.ref T, true⟩] (.app (.app (.val (withborUV d)) (.var 0)) (.val (lendCb M)))
         (.comp (CTy.effOf S (.tensor (.ref T) B)))
-  /-- **R2, the shared lend over a loop whose state holds the borrow.** `r : Ref A ⊢` the
-  per-observation lend of `r` (`lendLoopApp`) `: U(Loop (Ref A ⊗ B) (Ref A ⊗ R))`. At each
-  observation `r` is lent `Imm 'x A` at a fresh `'x` below `⊓Δ`, and the step `N` (to continue,
-  `B ⊕ S`) or `K` (to close, `R`) runs on the view and the state. The state's type `S` **may
-  mention `'x`**: the state holds `imm` views of the place, and what is built from them, between
-  observations. `LoopLend` (SPEC §14) requires `S` to outlive `'x`. The steps and the first state
-  `s₀` are typed in `CDerivesP`; the steps see only the pair `(view, state)`.
-
-  Only the `imm` lend: each observation hands the step a fresh view beside the state's, and two
-  `imm` views of one place are sound together; two `mut` views are not.  `[spec §29, §83]` -/
-  | lendLoopR {Δ : LifeCtx} {x : LifeVar} {A S B R : VTy} {N K s0 : Expr}
-      (hPin : I.pin = true)
-      (hx : Δ.find? x = none) (hbx : Δ.meetOfDom.mentions x = false)
-      (hΔx : ∀ y u, Δ.find? y = some u → u.mentions x = false)
-      (hA : ¬ VFree x A) (hB : ¬ VFree x B) (hR : ¬ VFree x R) (hBn : NoThunkT B)
-      (hRn : NoThunkT R) (hsc : VScoped Δ A)
-      (hN1 : closedAt 1 N = true) (hK1 : closedAt 1 K = true) (hs0c : closedAt 0 s0 = true)
-      (hN : CDerivesX I (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] N
-        (.comp (.ret (.sum B S))))
-      (hK : CDerivesX I (Δ.extend x Δ.meetOfDom) [⟨.tensor (.imm (.var x) A) S, true⟩] K
-        (.comp (.ret R)))
-      (hs0 : CDerivesX I (Δ.extend x Δ.meetOfDom) [] s0 (.val S)) :
-      CDerivesX I Δ [⟨.ref A, true⟩] (lendLoopApp A B R N K s0)
-        (.comp (CTy.loop (.tensor (.ref A) B) (.tensor (.ref A) R)))
-  /-- **A derivation at the empty context is one at every consumed context.** R1 and R2 conclude
-  at `r : Ref T` alone; under binders they are `(λr. lend) x`, the λ typed at `[]` and placed
+  /-- **A derivation at the empty context is one at every consumed context.** R1 concludes
+  at `r : Ref T` alone; under binders it is `(λr. lend) x`, the λ typed at `[]` and placed
   here.  `[spec §29, §83]` -/
   | nilDead {Δ : LifeCtx} {Γ : Ctx VTy} {e : Expr} {j : Jdg}
       (hPin : I.pin = true)
@@ -799,6 +738,13 @@ computation type.  `[spec §20]` -/
 theorem CDerivesX.boundedFix {I : JIdx} {Δ Γ} (A : VTy) (C : CTy) (hΓ : Ctx.DeadP Γ) :
     CDerivesX I Δ Γ (.val (.prim .boundedFix)) (.val (boundedFixTy A C)) :=
   .constK (.boundedFix A C) (JIdx.rowOK_nil I) trivial hΓ
+
+/-- `unbounded_fix : !U(!U((1 ⊕ !U(A ⊸ C)) ⊗ A ⊸ C) ⊗ A ⊸ C)`, the step `unboundedFix`: the
+fixed point with no budget. Total at every host, whose limit is finite; safe with no limit
+(`Core/Unbounded.lean`).  `[spec §20]` -/
+theorem CDerivesX.unboundedFix {I : JIdx} {Δ Γ} (A : VTy) (C : CTy) (hΓ : Ctx.DeadP Γ) :
+    CDerivesX I Δ Γ (.val (.prim (.unboundedFix 0))) (.val (unboundedFixTy A C)) :=
+  .constK (.unboundedFix A C) (JIdx.rowOK_nil I) trivial hΓ
 
 /-- `iterate : !U(!U(S ⊸ F_Σ(B ⊕ S) & F_Σ R) ⊗ S ⊸ F_Σ(B ⊕ R))` at a row holding `Div`, the
 step `iterate`: the loop that ticks at each back edge.  `[spec §14]` -/
@@ -1237,7 +1183,7 @@ abbrev CDerives := CDerivesX {}
 at the tie `Ξ`.  `[spec §19, §28, §83]` -/
 abbrev CDerivesAt (Ξ : EffCtx) := CDerivesX {ties := some Ξ}
 
-/-- **The extended judgment**: `CDerivesX` with the relaxed rules `lendR`, `lendLoopR` and
+/-- **The extended judgment**: `CDerivesX` with the relaxed rules `lendR` and
 `nilDead` admitted, whose soundness is `PinLaw` (`Core/PinLaw.lean`).  `[spec §29, §83]` -/
 abbrev CDerivesP := CDerivesX {pin := true}
 

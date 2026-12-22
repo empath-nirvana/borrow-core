@@ -2526,6 +2526,38 @@ def genFix (sT : LTy) (p : Var) : CM Tm := do
   let evIn ← evArgs es
   letpairM p fun s r => letpairM r fun k a => pure (.call fi ([s, k, a] ++ evIn))
 
+/-- **`unbounded_fix (s, a)`** (SPEC §20): `genFix` with no budget. Its step on the machine with no
+limit (`stepU_unboundedFix`, `Core/Unbounded.lean`) runs `s` on `(self, a)`, `self` always
+`inr (λx. unbounded_fix (s, x))`, a closure over `s` alone. A step that calls `self` in tail
+position is a loop of tail calls; one that calls it elsewhere is a native recursion that nothing
+bounds. Neither function is at the empty row's class (`willreturnClass`): it need not return. -/
+def genUFix (sT : LTy) (p : Var) : CM Tm := do
+  let fi ← reserveFn "unbounded_fix"
+  let (some qT, rT) ← answerOf sT | throw "LIR: unbounded_fix's step takes no argument"
+  let .pair selfOT aT := qT.peel | throw "LIR: unbounded_fix's step does not take `(self, a)`"
+  let .sum _ selfT := selfOT.peel | throw "LIR: unbounded_fix's self-reference is not `1 ⊕ U(A ⊸ C)`"
+  let .thunk selfK := selfT.peel | throw "LIR: unbounded_fix's self-reference is not a closure"
+  let es := evParams sT true
+  if let (n, _) :: _ := es then
+    unless evParams selfT true == es do throw (evInternal n "unbounded_fix's step and self, unequal")
+  let si ← reserveFn "unbounded_fix self"
+  let s₁ ← fresh sT; let x ← fresh aT
+  let (ev₁, _) ← evParamVars es
+  setFn si { name := "unbounded_fix self", params := [s₁, x] ++ ev₁,
+             body := .call fi ([s₁, x] ++ ev₁), ret := rT, evs := ev₁.length }
+  let c ← addCode { kind := .lam, fns := [si], ty := selfK }
+  let s ← fresh sT; let a ← fresh aT
+  let (ev, _) ← evParamVars es
+  let body ← dup .dup s fun s s' => do
+    let self ← fresh selfOT
+    let cl ← fresh selfT
+    let q ← fresh qT
+    let call : Tm := if es.isEmpty then .app s q else .appE s (some q) 0 ev
+    return .letv cl (.clos c [s']) (.letv self (.inj true cl) (.letv q (.pair self a) call))
+  setFn fi { name := "unbounded_fix", params := [s, a] ++ ev, body, ret := rT, evs := ev.length }
+  let evIn ← evArgs es
+  letpairM p fun s a => pure (.call fi ([s, a] ++ evIn))
+
 /-! ### Consumes (SPEC §12)
 
 `consume A` (the checker's `consumeE A`, at an owned value that goes unused) is the consume its type
@@ -2988,7 +3020,7 @@ def constKArity : ConstKind → Option Nat
   | .arrReplace .. | .arrLen .. | .arrGet .. | .arrCopy .. | .arrRelease .. | .countFold ..
   | .countTry .. | .sliceGetM .. | .sliceLenM .. | .sliceSplitI .. | .sliceSplitM ..
   | .sliceReplaceM .. | .sliceSwapM .. | .foldImm .. | .foldOwn .. | .foldOwnG .. | .foldReuse ..
-  | .unfoldN .. | .boundedFix .. => some 1
+  | .unfoldN .. | .boundedFix .. | .unboundedFix .. => some 1
   | .swap .. | .withbor1 .. | .withbor2 .. | .withbor3 .. | .withload .. | .withswap ..
   | .sliceBorrowM .. | .sliceBorrowI .. | .withloadU .. => some 2
   | .sliceEmptyI .. | .sliceEmptyM .. | .arrEmpty .. => some 0
@@ -3682,7 +3714,7 @@ def conv (fuel : Nat) (ctx : Ctx) (t : TExpr) : CM Tm := do
     readFact "lend"
     return leaf ctx (some 0)
       (.letv pr (.prim (.lend true) [r]) (.letpair o m pr (.letv b body (.pair o b))))
-  | .effHandleT .. | .lendLoopR .. | .constK _ _ (.iterate ..) | .constK _ _ (.divFuel ..)
+  | .effHandleT .. | .constK _ _ (.iterate ..) | .constK _ _ (.divFuel ..)
   | .reify .. | .letPoly .. => outside t
   | t =>
     match transparent? t with
@@ -4763,6 +4795,10 @@ def expand (fuel : Nat) (c : TExpr) (args : List Var) (resT : LTy) (dctx : Optio
     let .pair sT _ := pT.peel | throw "LIR: bounded_fix's argument"
     readFact "boundedFix:budget"
     genFix sT p
+  | .constK _ j (.unboundedFix _ _), [p] => do
+    let (some pT, _) ← answerOf (← repJ j) | throw "LIR: unbounded_fix takes no argument"
+    let .pair sT _ := pT.peel | throw "LIR: unbounded_fix's argument"
+    genUFix sT p
   | .constK _ _ (.withbor1 ..), [x, cb] | .constK _ _ (.sliceBorrowI ..), [x, cb] =>
     genLend (.lend false) x (← tyOf cb) (callCb cb)
   | .constK _ _ (.withbor2 ..), [x, cb] | .constK _ _ (.sliceBorrowM ..), [x, cb] =>

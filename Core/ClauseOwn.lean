@@ -277,6 +277,7 @@ theorem Fo.head {N : List UInt32} {μ μ' : Heap} {a a' : Expr} (h : Head (ℍ :
   | count => cases ha with | primApp hp _ => simp [primOwn] at hp
   | countTry => cases ha with | primApp hp _ => simp [primOwn] at hp
   | boundedFix => cases ha with | primApp hp _ => simp [primOwn] at hp
+  | unboundedFix => cases ha with | primApp hp _ => simp [primOwn] at hp
   | iterate => cases ha with | primApp hp _ => simp [primOwn] at hp
   | hret => cases ha
   | hop => cases ha

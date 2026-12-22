@@ -1157,6 +1157,7 @@ macro "cd_at " h:ident : tactic => `(tactic| ((try cases ‹ConstKind›) <;> si
 /-- The primitives that have a rule of their own. -/
 def PrimRule : Prim → Prop
   | .alloc | .free | .host _ | .lit _ | .tab | .drop | .idx | .count | .countTry | .boundedFix
+  | .unboundedFix _
   | .split | .iterate | .sliceCopy => True
   | _ => False
 

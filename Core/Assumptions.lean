@@ -147,22 +147,21 @@ def register : List Entry := [
     standing := .assumed
     takenBy := []
     note := "HandlerLawN.reify: reify_res (reify)." },
-  -- RQ1 and RQ2: the relaxed lends R1 and R2 (`CDerivesP`).
+  -- RQ1: the relaxed lend R1 (`CDerivesP`).
   { decl := ``BoCa.Fig16.LogRel.Core.PinLaw
-    rq := "RQ1, RQ2"
+    rq := "RQ1"
     standing := .assumed
     takenBy := [
       -- `fundamentalX` takes it under `I.pin = true` only (SPEC §83)
       ``BoCa.Fig16.LogRel.Core.fundamentalX,
       ``BoCa.Fig16.LogRel.Core.fundamentalC_pin,
       ``BoCa.Fig16.LogRel.Core.PinLaw.stop,
-      ``BoCa.Fig16.LogRel.Core.PinLaw.loop,
       ``BoCa.Fig16.LogRel.Core.adequacyC_pin,
       ``BoCa.Fig16.LogRel.Core.adequacyD_pin,
       ``BoCa.Fig16.LogRel.Core.total_open_pin,
       ``BoCa.Fig16.LogRel.Core.adequacyD_pin_safe]
-    note := "Fields lendFrame (LendFrame, RQ1) and loopFrame (LoopFrame, RQ2). Equivalent to \
-      PinStop ∧ PinLoop (pinLaw_iff). Read only at R1 (lendR) and R2 (lendLoopR) sites, which \
+    note := "Its field lendFrame (LendFrame, RQ1). Equivalent to PinStop (pinLaw_iff). Read only at \
+      R1 (lendR) sites, which \
       `bcc check` lists. Also taken by Frontend.Check.checked_sem_pin and checked_runs_pin \
       (Frontend/Check/Program.lean)." },
   { decl := ``BoCa.Fig16.LogRel.Core.LendFrame
@@ -170,21 +169,11 @@ def register : List Entry := [
     standing := .assumed
     takenBy := []
     note := "PinLaw.lendFrame: the relaxed withborUV lend at every LendForm (R1)." },
-  { decl := ``BoCa.Fig16.LogRel.Core.LoopFrame
-    rq := "RQ2"
-    standing := .assumed
-    takenBy := []
-    note := "PinLaw.loopFrame: the per-observation imm lend (R2)." },
   { decl := ``BoCa.Fig16.LogRel.Core.PinStop
     rq := "RQ1"
     standing := .assumed
-    takenBy := [``BoCa.Fig16.LogRel.Core.PinLaw.of_stop_loop]
+    takenBy := [``BoCa.Fig16.LogRel.Core.PinLaw.of_stop]
     note := "R1's compatibility lemma; LendFrame at ref (PinLaw.stop)." },
-  { decl := ``BoCa.Fig16.LogRel.Core.PinLoop
-    rq := "RQ2"
-    standing := .assumed
-    takenBy := [``BoCa.Fig16.LogRel.Core.PinLaw.of_stop_loop]
-    note := "R2's compatibility lemma; LoopFrame (PinLaw.loop)." },
   -- Engineering residuals no headline reads.
   { decl := ``BoCa.Fig16.LogRel.Core.WpChainCommutes
     rq := "none: engineering, #180"
@@ -251,9 +240,8 @@ example : HandlerLawN (ℍ := ℍ) ↔ MissingN (ℍ := ℍ) := handlerLawN_iff
 example : MissingN (ℍ := ℍ) = (HandleVN (ℍ := ℍ) ∧ HandleVBN (ℍ := ℍ) ∧ ReifyN (ℍ := ℍ)) := rfl
 example (h : HandlerLawN (ℍ := ℍ)) : HandleVN (ℍ := ℍ) ∧ HandleVBN (ℍ := ℍ) ∧ ReifyN (ℍ := ℍ) :=
   ⟨h.handleV, h.handleVB, h.reify⟩
-example (h : PinLaw (ℍ := ℍ)) : LendFrame (ℍ := ℍ) ∧ LoopFrame (ℍ := ℍ) :=
-  ⟨h.lendFrame, h.loopFrame⟩
-example : PinLaw (ℍ := ℍ) ↔ PinStop (ℍ := ℍ) ∧ PinLoop (ℍ := ℍ) := pinLaw_iff
+example (h : PinLaw (ℍ := ℍ)) : LendFrame (ℍ := ℍ) := h.lendFrame
+example : PinLaw (ℍ := ℍ) ↔ PinStop (ℍ := ℍ) := pinLaw_iff
 example (h : PinLaw (ℍ := ℍ)) {Δ : BoCa.Lifetime.LifeCtx} {Γ : Ctx VTy} {e : Expr} {j : Jdg}
     (d : CDerivesP Δ Γ e j) : SemJ (ℍ := ℍ) Δ Γ e j := fundamentalC_pin h d
 example (hc : WpChainCommutes (ℍ := ℍ)) (VA : List SRec → Val → BoCa.Fig16.BoLo.WProp) :
