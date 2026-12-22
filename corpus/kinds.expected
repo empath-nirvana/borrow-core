@@ -33,9 +33,14 @@ corpus/async-cancel.bc 2.0 cancellable stored: machine: a path of the clause doe
 corpus/async-cancel.bc 2.1 cancellable tail: -; agree
 corpus/async-cancel.bc 1.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-cancel.bc 1.1 cancellable tail: -; agree
-corpus/async-events-unbounded.bc 3.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
-corpus/async-events-unbounded.bc 2.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-connections.bc 1.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-connections.bc 1.1 cancellable stored: -; agree
+corpus/async-connections.bc 1.2 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-connections.bc 1.3 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-events-unbounded.bc 1.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-events-unbounded.bc 1.1 cancellable stored: -; agree
+corpus/async-events-unbounded.bc 1.2 cancellable stored: -; agree
+corpus/async-events-unbounded.bc 1.3 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-lend-slots.bc 2.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-lend-slots.bc 2.1 cancellable tail: -; agree
 corpus/async-lend-slots.bc 1.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
@@ -110,10 +115,10 @@ corpus/async-stack-nested.bc 5.0 cancellable stored: machine: a path of the clau
 corpus/async-stack-nested.bc 5.1 cancellable tail: -; agree
 corpus/async-stack-nested.bc 3.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-stack-nested.bc 3.1 cancellable tail: -; agree
-corpus/async-start-children.bc 1.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-start-children.bc 1.0 cancellable stored: -; agree
 corpus/async-start-children.bc 1.1 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
-corpus/async-start-children.bc 2.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
-corpus/async-start-children.bc 2.1 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-start-children.bc 1.2 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-start-children.bc 1.3 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-timers.bc 4.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-timers.bc 3.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-timers.bc 2.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree

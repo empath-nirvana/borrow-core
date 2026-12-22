@@ -17,6 +17,9 @@
 --   lifetimes in scope at the `with`, so a task spawned inside a scope below a borrow may hold the
 --   borrow across its `await`s. `push_in` and `run_in` run such tasks for a bounded number of
 --   rounds, inside the borrow's scope.
+--   `run_all_in` runs them with no limit, until every one has finished.
+-- * `with task { M }` is a job of the scheduler `run_tasks`: its tasks sleep until an event comes for
+--   them, start other jobs and hand values to the program that runs them (`Sched`, below).
 --
 -- A task that lends a cell it owns across an `await` (`borrow mut c { m -> … await(); … }`) is the
 -- relaxed lend R1 (SPEC §29), and `bcc check` reports it under `PinLaw`.
@@ -370,3 +373,186 @@ fn run_in[A]<'d>(q: QueueIn[A]<'d>, rounds: i32) -> List[A] with Exhausted =
   let (vs, cut) = values_in(n, slots);
   if cut { exhausted() } else { () };
   vs
+
+-- One round over the `n` slots, and the next (`self`) while a task is pending; their values once
+-- none is. `unbounded_fix` always gives `self`: the arm without it cancels what is left.
+fn rounds_in[A]<'d>(n: i32, xs: SlotsIn[A]<'d>, self: 1 + !U (i32 * SlotsIn[A]<'d> -o F List[A])) -> List[A] =
+  let (b, pending) = round_in(n, xs);
+  let slots = rev_in(n, b);
+  if pending {
+    match self {
+      inl u -> let (vs, cut) = values_in(n, slots); vs
+    | inr g -> g2 <- return unbang g; a <- return (n, slots); force g2 a
+    }
+  } else { let (vs, cut) = values_in(n, slots); vs }
+
+-- Run a queue of bounded tasks round robin until every one has finished: their values, in the
+-- order they were queued. The rounds have no limit (`unbounded_fix`, SPEC §20), and run inside the
+-- scope of the borrows the tasks hold.
+fn run_all_in[A]<'d>(q: QueueIn[A]<'d>) -> List[A] =
+  let (n, s) = q;
+  let slots = rev_in(n, s);
+  step <- return (!thunkv fun (p : (1 + !U (i32 * SlotsIn[A]<'d> -o F List[A])) * (i32 * SlotsIn[A]<'d>)) ->
+    let (self, a) = p; let (n, xs) = a; rounds_in(n, xs, self));
+  f <- return unbang unbounded_fix[i32 * SlotsIn[A]<'d>, F List[A]];
+  a <- return (step, (n, slots));
+  force f a
+
+-- ### Tasks that wait for events and start tasks
+
+-- What a task may ask of the scheduler that runs it (`run_tasks`):
+-- * `wait(k)` sleeps until an event with the key `k` arrives, and answers what it carries. Every
+--   task waiting for `k` gets the event; an event nobody waits for is dropped.
+-- * `pause()` lets the other tasks that can run take a turn.
+-- * `start(j)` has the job `j` started beside this task. A job is data, which the program makes into
+--   a task: an operation has one signature in a program (SPEC §19), so it cannot take a task, whose
+--   type names the lifetime of what the task borrows.
+-- * `emit(x)` hands `x` to the program at once. The task keeps its turn, so what it emits between two
+--   of the other operations stays together.
+-- The key type `K` has `==` (an integer), and what an event carries, `V`, may be copied and dropped.
+effect Sched[K, V, J, O] {
+  ctl wait(k: K) -> V;
+  ctl pause();
+  ctl start(j: J);
+  ctl emit(x: O)
+}
+
+-- Why a task stopped: it waits for a key, paused, starts a job or emits a value.
+type Why[K, J, O] = K + (1 + (J + O))
+
+-- The rest of a stopped task, boxed at `'d`. It goes on with an event's contents when it waits, and
+-- with `inr ()` when it does not; one that waits and is given `inr ()` is cancelled.
+type Rest[K, V, J, O]<'d> = box 'd U (nu X. ((V + 1) -o F (1 + (Why[K, J, O] * box 'd U X))) & F 1)
+
+-- A task run to its next stop: finished, or why it stopped and its rest.
+type Stop[K, V, J, O]<'d> = 1 + (Why[K, J, O] * Rest[K, V, J, O]<'d>)
+
+-- `with task { M }` runs `M` to its first stop. As with `spawn_in`, its rest is boxed at the meet of
+-- the lifetimes in scope, so it may hold a borrow that outlives the innermost of them.
+handler task[K, V, J, O]<'d>: Sched[K, V, J, O], 1 -> Stop[K, V, J, O]<'d> = {
+  return(u) = inl ();
+  wait(k, r) = inr (inl k, boxed['d] (thunkv nu_in <
+    fun (e : V + 1) -> kk <- return (unbox r);
+      case e { inl v -> t <- (force kk).1 v; return t | inr u -> x <- (force kk).2; return (inl ()) },
+    kk <- return (unbox r); (force kk).2 >));
+  pause(r) = inr (inr (inl ()), boxed['d] (thunkv nu_in <
+    fun (e : V + 1) -> kk <- return (unbox r); u <- return (); t <- (force kk).1 u; return t,
+    kk <- return (unbox r); (force kk).2 >));
+  start(j, r) = inr (inr (inr (inl j)), boxed['d] (thunkv nu_in <
+    fun (e : V + 1) -> kk <- return (unbox r); u <- return (); t <- (force kk).1 u; return t,
+    kk <- return (unbox r); (force kk).2 >));
+  emit(x, r) = inr (inr (inr (inr x)), boxed['d] (thunkv nu_in <
+    fun (e : V + 1) -> kk <- return (unbox r); u <- return (); t <- (force kk).1 u; return t,
+    kk <- return (unbox r); (force kk).2 >))
+}
+
+-- Run a stopped task to its next stop, given an event's contents or `inr ()`.
+fn resume_task[K, V, J, O]<'d>(t: Rest[K, V, J, O]<'d>, e: V + 1) -> Stop[K, V, J, O]<'d> =
+  g <- return (unbox t); (nu_out (force g)).1 e
+
+-- The tasks that can run, and those that sleep, each with the key it waits for.
+type Ready[K, V, J, O]<'d> = mu X. 1 + (Stop[K, V, J, O]<'d> * X)
+type Asleep[K, V, J, O]<'d> = mu X. 1 + ((K * Rest[K, V, J, O]<'d>) * X)
+
+-- A scheduler: the program's state and the jobs not yet started, the tasks still to run in this
+-- round, those that run in the next, and how many sleep, with them.
+type Pool[S, K, V, J, O]<'d> =
+  (S * List[J]) * (Ready[K, V, J, O]<'d> * (Ready[K, V, J, O]<'d> * (i32 * Asleep[K, V, J, O]<'d>)))
+
+fn ready_in[K, V, J, O]<'d>(t: Stop[K, V, J, O]<'d>, ts: Ready[K, V, J, O]<'d>) -> Ready[K, V, J, O]<'d> =
+  roll inr (t, ts)
+
+-- Give an event to every one of the `n` sleeping tasks that waits for its key: the tasks woken, and
+-- those still asleep, which are not touched.
+fn wake_tasks[K, V, J, O]<'d>(n: i32, ts: Asleep[K, V, J, O]<'d>, key: K, v: V)
+    -> Ready[K, V, J, O]<'d> * (i32 * Asleep[K, V, J, O]<'d>) =
+  let mut cur = ts;
+  let mut woken = (roll inl () : Ready[K, V, J, O]<'d>);
+  let mut asleep = (roll inl () : Asleep[K, V, J, O]<'d>);
+  let mut left = 0;
+  for _ in 0..n {
+    match unroll cur {
+      inl u -> cur = (roll inl () : Asleep[K, V, J, O]<'d>)
+    | inr (e, r) ->
+        cur = r;
+        let (k, t) = e;
+        if k == key { woken = ready_in(resume_task(t, inl v), woken) }
+        else { asleep = (roll inr ((k, t), asleep) : Asleep[K, V, J, O]<'d>); left = left + 1 }
+    }
+  };
+  match unroll cur { inl u -> (woken, (left, asleep)) | inr (e, r) -> (woken, (left, asleep)) }
+
+-- One step of the scheduler: a job started, a stopped task served, or, when no task can run, the
+-- next event delivered. `inr` the state and how many tasks still slept, once there is no more to do.
+fn sched_step[S, K, V, J, O]<'d>(p: Pool[S, K, V, J, O]<'d>, next: !(S => S * ((K * V) + 1)),
+    begin: !(S * J => S * Stop[K, V, J, O]<'d>), out: !(S * O => S)) -> Pool[S, K, V, J, O]<'d> + (S * i32) =
+  let ((s, jobs), (now, (later, (n, asleep)))) = p;
+  match unroll jobs {
+    inr (j, jobs) ->
+      let (s, t) = begin((s, j));
+      inl ((s, jobs), (now, (ready_in(t, later), (n, asleep))))
+  | inl u ->
+      let jobs = (roll inl () : List[J]);
+      match unroll now {
+        inr (t, now) -> match t {
+            inl u -> inl ((s, jobs), (now, (later, (n, asleep))))
+          | inr (why, t) -> match why {
+              inl k ->
+                inl ((s, jobs), (now, (later, (n + 1, (roll inr ((k, t), asleep) : Asleep[K, V, J, O]<'d>)))))
+            | inr why -> match why {
+                inl u -> inl ((s, jobs), (now, (ready_in(resume_task(t, inr ()), later), (n, asleep))))
+              | inr why -> match why {
+                  inl j ->
+                    let (s, child) = begin((s, j));
+                    let later = ready_in(resume_task(t, inr ()), later);
+                    inl ((s, jobs), (now, (ready_in(child, later), (n, asleep))))
+                | inr x ->
+                    let s = out((s, x));
+                    inl ((s, jobs), (ready_in(resume_task(t, inr ()), now), (later, (n, asleep))))
+                }
+              }
+            }
+          }
+      | inl u -> match unroll later {
+            inr (t, r) -> inl ((s, jobs), (ready_in(t, r), ((roll inl () : Ready[K, V, J, O]<'d>), (n, asleep))))
+          | inl u ->
+              if n == 0 { inr (s, 0) } else {
+                let (s, e) = next(s);
+                match e {
+                  inr u -> inr (s, n)
+                | inl kv ->
+                    let (k, v) = kv;
+                    let (woken, asleep) = wake_tasks(n, asleep, k, v);
+                    inl ((s, jobs), (woken, ((roll inl () : Ready[K, V, J, O]<'d>), asleep)))
+                }
+              }
+          }
+      }
+  }
+
+-- Run `jobs`, and every job they start, until no task is left. The program's state `s` holds what
+-- the scheduler's own code needs, such as a stream it was lent, and is given to:
+-- * `next(s)`, when no task can run and some sleep: it sleeps until the next event, and answers its
+--   key and contents, or `inr ()` when there will be no more;
+-- * `begin(s, j)`, which makes a job a task: `(s, with task { … })`;
+-- * `out(s, x)`, for each value a task emits.
+-- When the events end, the tasks still asleep are cancelled. Answers the state, and how many were.
+--
+-- The run has no limit (`unbounded_fix`, SPEC §20), and stands inside the scope of what the tasks
+-- borrow. A task that never stops pausing keeps the scheduler from the next event.
+fn run_tasks[S, K, V, J, O]<'d>(s: S, jobs: List[J], next: !(S => S * ((K * V) + 1)),
+    begin: !(S * J => S * Stop[K, V, J, O]<'d>), out: !(S * O => S)) -> S * i32 =
+  step <- return (!thunkv fun (p : (1 + !U (Pool[S, K, V, J, O]<'d> -o F (S * i32))) * Pool[S, K, V, J, O]<'d>) ->
+    let (self, p) = p;
+    match sched_step(p, next, begin, out) {
+      inr r -> r
+    | inl p -> match self {
+          inl u -> let ((s, jobs), (now, (later, (n, asleep)))) = p; (s, n)
+        | inr g -> g2 <- return unbang g; force g2 p
+        }
+    });
+  f <- return unbang unbounded_fix[Pool[S, K, V, J, O]<'d>, F (S * i32)];
+  none <- return (roll inl () : Ready[K, V, J, O]<'d>);
+  none2 <- return (roll inl () : Ready[K, V, J, O]<'d>);
+  a <- return (step, ((s, jobs), (none, (none2, (0, (roll inl () : Asleep[K, V, J, O]<'d>))))));
+  force f a

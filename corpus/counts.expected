@@ -27,7 +27,8 @@ async-bank 14 6 0 479 471 16
 async-bank-inbox 24 6 0 643 575 16 # the two accounts' cells and inboxes, the scheduler's list nodes; one indirect call per resume of a stored task; a bounds check per slot visit; the slots an array resumed in place (§52): no list node per await; the array's fill, its slot moves and a bounds check per slot visit
 async-borrow 29 5 0 498 495 3
 async-cancel 8 3 0 228 225 6 # the victim's `buf` and `extra`, freed by its cancel, and the scheduler's list nodes; an indirect call per resume or cancel of a stored task; a bounds check per slot visit; the slots an array resumed in place (§52): no list node per await; the array's fill, its slot moves and a bounds check per slot visit
-async-events-unbounded 16 6 0 174 160 0
+async-connections 116 70 0 3518 3454 130
+async-events-unbounded 32 18 0 511 497 0
 async-lend-slots 10 6 0 357 345 16 # the scheduler's list nodes and the result list's: every scoped cell is a frame slot; an indirect call per resume of a stored task; a bounds check per slot visit; the slots an array resumed in place (§52): no list node per await; the array's fill, its slot moves and a bounds check per slot visit
 async-logged 25 4 0 233 215 0 # the two tasks' cells, and the scheduler's and the log's list nodes; an indirect call per resume of a stored task
 async-map 23 4 0 311 297 10 # the input and result lists' nodes, the scheduler's, and an object per level of `map`'s recursion the task suspends through (SPEC §19 Lowering); one indirect call per resume of the stored task; a bounds check per slot visit; the slots an array resumed in place (§52): no list node per await; the array's fill, its slot moves and a bounds check per slot visit
@@ -46,7 +47,7 @@ async-scoped 25 4 0 283 273 0 # the read cell `cfg`, the scheduler's list nodes,
 async-stack-cancel 808 5 0 10015 11617 0
 async-stack-deep 6107 4750 0 20838456 23785278 14412
 async-stack-nested 27 46 0 1033 1101 40
-async-start-children 52 21 0 689 634 0
+async-start-children 65 0 0 1080 1025 0
 async-timers 40 5 0 440 422 0 # the pending and finished lists' nodes; one indirect call per wake or cancel of a stored task
 async-try-join 28 17 0 498 492 0 # the groups' list nodes and the jobs' cells; one indirect call per resume or cancel of a task
 async-unr-site 13 11 0 403 420 18

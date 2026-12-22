@@ -1,93 +1,41 @@
--- Tasks that start tasks (SPEC §20, §32): a task asks the scheduler for a child by a job number,
--- and the scheduler starts it with its own copy of the configuration all of them borrow. The
--- request is plain data because an operation has one signature in a program (decision R): a child
--- handed over as a value would carry the lifetime of what it borrows in the operation's type.
+-- Tasks that start tasks (`run_tasks`, `lib/async.bc`; SPEC §20, §32): a task asks the scheduler
+-- for a child by a job number, and the scheduler starts it with its own copy of the configuration
+-- all of them borrow. The request is plain data because an operation has one signature in a
+-- program (decision R): a child handed over as a value would carry the lifetime of what it borrows
+-- in the operation's type.
 --
 -- Job 101 starts 11 and 21, 11 starts 1 and 2, 21 starts 11 and 12, 12 starts 2 and 3: eleven tasks.
 -- With the configuration 3, job `j < 10` answers `3 j + 3`, a job of two digits `3000 + j`, the
 -- root `-3`.
 --
 -- Answer: `[12, 3012, 9, 3011, 9, 3021, 6, 9, 3011, -3, 6]`, the last to finish first; `live 0`.
-include list
-
--- A task's operations: let others run, and ask the scheduler to start a child. The request is
--- plain data; the scheduler holds the shared configuration and gives the child its own copy.
-effect Nursery { ctl await(); ctl start(job: i32) }
-
-type TaskF[A]<'d> = box 'd U (nu X. F (A + ((1 + i32) * box 'd U X)) & F 1)
-type Step[A]<'d> = A + ((1 + i32) * TaskF[A]<'d>)
-
-handler task[A]<'d>: Nursery, A -> Step[A]<'d> = {
-  return(v) = inl v;
-  await(k) = inr (inl (), boxed['d] (thunkv nu_in <
-    kk <- return (unbox k); u <- return (); s <- (force kk).1 u; return s,
-    kk <- return (unbox k); (force kk).2 >));
-  start(j, k) = inr (inr j, boxed['d] (thunkv nu_in <
-    kk <- return (unbox k); u <- return (); s <- (force kk).1 u; return s,
-    kk <- return (unbox k); (force kk).2 >))
-}
-
-fn resume_f[A]<'d>(t: TaskF[A]<'d>) -> Step[A]<'d> = g <- return (unbox t); (nu_out (force g)).1
+include async
 
 -- Job `j`: at 10 and above it starts two children; below, it reads the configuration before and
--- after a wait.
-fn job<'r>(c: imm 'r i32, j: i32) -> i32 with Nursery =
+-- after a pause. No job waits for an event.
+fn job<'r>(c: imm 'r i32, j: i32) -> 1 with Sched[i32, 1, i32, i32] =
   let (c1, c2) = copy['r, i32] c;
   let a = *c1;
-  if j >= 100 { start(j - 90); await(); start(j - 80); 0 - *c2 }
-  else { if j >= 10 { start(j - 10); start(j - 9); await(); *c2 * 1000 + j } else { await(); a * j + *c2 } }
+  if j >= 100 { start(j - 90); pause(); start(j - 80); emit(0 - *c2) }
+  else { if j >= 10 { start(j - 10); start(j - 9); pause(); emit(*c2 * 1000 + j) }
+  else { pause(); emit(a * j + *c2) } }
 
-type Tasks<'d> = mu X. 1 + (Step[i32]<'d> * X)
--- The scheduler's state: this round's steps, the next round's, the values, and the configuration.
-type St<'d, 'r> = Tasks<'d> * (Tasks<'d> * (List[i32] * imm 'r i32))
-
-fn push_t<'d>(s: Step[i32]<'d>, ts: Tasks<'d>) -> Tasks<'d> = roll inr (s, ts)
-
--- One task's turn: the next state, or the values once no task is left.
-fn step<'r, 'd < 'r>(st: St<'d, 'r>) -> St<'d, 'r> + List[i32] =
-  let (now, (next, (done, c))) = st;
-  match unroll now {
-    inl u -> match unroll next {
-        inl u -> let _ = c; inr done
-      | inr (s, r) -> inl ((roll inr (s, r) : Tasks<'d>), ((roll inl () : Tasks<'d>), (done, c)))
-      }
-  | inr (s, rest) -> match s {
-        inl v -> inl (rest, (next, ((roll inr (v, done) : List[i32]), c)))
-      | inr (req, k) -> match req {
-            inl u -> inl (rest, (push_t(resume_f(k), next), (done, c)))
-          | inr j ->
-              let (c1, c) = copy['r, i32] c;
-              let child = with task { job(c1, j) };
-              inl (rest, (push_t(child, push_t(resume_f(k), next)), (done, c)))
-          }
-      }
-  }
-
-fn turn<'r, 'd < 'r>(st: St<'d, 'r>, go: 1 + !U (St<'d, 'r> -o F List[i32])) -> List[i32] =
-  match step(st) {
-    inr done -> done
-  | inl st -> match go {
-        inl u -> let (now, (next, (done, c))) = st; let _ = now; let _ = next; let _ = c; done
-      | inr g -> g2 <- return unbang g; force g2 st
-      }
-  }
-
-fn run_tree<'r, 'd < 'r>(c: imm 'r i32, j: i32) -> List[i32] =
-  let (c1, c) = copy['r, i32] c;
-  let first = with task { job(c1, j) };
-  let st0 = (push_t(first, (roll inl () : Tasks<'d>)), ((roll inl () : Tasks<'d>), ((roll inl () : List[i32]), c)));
-  s <- return (!thunkv fun (p : (1 + !U (St<'d, 'r> -o F List[i32])) * St<'d, 'r>) ->
-    let (go, st) = p; turn(st, go));
-  f <- return unbang unbounded_fix[St<'d, 'r>, F List[i32]];
-  a <- return (s, st0);
-  force f a
-
+-- The scheduler's own state is the configuration and the answers so far.
 main -> List[i32] =
   let cfg = alloc(3);
   let d = alloc(());
-  let (d, v) = borrow imm cfg { 'r, c ->
-    let v = borrow mut d { 'd, e -> run_tree(c, 101) };
-    (d, v) };
+  let (d, answers) = borrow imm cfg { 'r, c ->
+    let answers = borrow mut d { 'd, e ->
+      let (s, _) = run_tasks[imm 'r i32 * List[i32], i32, 1, i32, i32]((c, nil()), cons(101, nil()),
+        !{ s -> (s, inr ()) },
+        !{ (s, j) ->
+          let (c, done) = s;
+          let (mine, c) = copy['r, i32] c;
+          ((c, done), with task { job(mine, j) }) },
+        !{ (s, x) -> let (c, done) = s; (c, cons(x, done)) });
+      let (_, done) = s;
+      done };
+    (d, answers) };
   let _ = free(d);
   let _ = free(cfg);
-  v
+  answers
