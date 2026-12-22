@@ -553,6 +553,31 @@ theorem IORun.loop_every_run (r : IORun) (hp : r.c.pins = []) (hl : r.loops = tr
   rw [r.hC, ioType, hl, show r.c.t.erase = _ from r.he] at h
   exact io_loop_every_run h r.hR r.hR' r.hγ inp n hs
 
+/-- **The model run with no limit never goes wrong** (SPEC §20): for a `main` that does not loop,
+every state `IORun.expr` reaches on the machine with no limit is a value with the empty memory, or
+steps. It takes no hypothesis, and does not say that the run finishes: `IORun.every_run` at every
+limit, by `unbounded_of_values`.  `[spec §11, §20]` -/
+theorem IORun.unbounded (r : IORun) (hp : r.c.pins = []) (hl : r.loops = false) (inp : List UInt8)
+    {μ₁ : BoCa.BoLo.Heap} {e₁ : Expr}
+    (hs : BoCa.Fig16.LogRel.Core.StepsU ℍ BoCa.Adequacy.emptyMem (r.expr inp) μ₁ e₁) :
+    (∃ v : CVal, e₁ = .val v ∧ μ₁ = BoCa.Adequacy.emptyMem) ∨
+      ∃ μ₂ e₂, BoCa.Fig16.LogRel.Core.StepU ℍ μ₁ e₁ μ₂ e₂ :=
+  BoCa.Fig16.LogRel.Core.unbounded_of_values (fun m _ _ hs =>
+    let ⟨v, hv, _⟩ := @IORun.every_run (ℍ.withLimit m) ⟨⟩ r hp hl inp _ _ hs
+    ⟨v, hv⟩) hs
+
+/-- The same for a program that runs until its input ends, observed at most `n` times, for every
+`n`: `IORun.loop_every_run` at every limit.  `[spec §11, §20]` -/
+theorem IORun.loop_unbounded (r : IORun) (hp : r.c.pins = []) (hl : r.loops = true)
+    (inp : List UInt8) (n : ℕ) {μ₁ : BoCa.BoLo.Heap} {e₁ : Expr}
+    (hs : BoCa.Fig16.LogRel.Core.StepsU ℍ BoCa.Adequacy.emptyMem
+      (BoCa.Fig16.LogRel.substAll r.γ (ioLoopE r.N inp n)) μ₁ e₁) :
+    (∃ v : CVal, e₁ = .val v ∧ μ₁ = BoCa.Adequacy.emptyMem) ∨
+      ∃ μ₂ e₂, BoCa.Fig16.LogRel.Core.StepU ℍ μ₁ e₁ μ₂ e₂ :=
+  BoCa.Fig16.LogRel.Core.unbounded_of_values (fun m _ _ hs =>
+    let ⟨v, hv, _⟩ := @IORun.loop_every_run (ℍ.withLimit m) ⟨⟩ r hp hl inp n _ _ hs
+    ⟨v, hv⟩) hs
+
 /-- **The model run, read from the chain**: for a `main` that does not loop, the run of
 `IORun.expr` is safe, ends at the empty memory, or diverges, from `HandlerLawN`. `io_every_runN`
 (`goal791N` at no constants, the externs given their models) at the checked wrapper.

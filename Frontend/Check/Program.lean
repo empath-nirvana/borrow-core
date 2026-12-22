@@ -528,16 +528,17 @@ theorem checked_runs (c : Checked) (hp : c.pins = []) (hΓ : c.ctx = []) (hC : c
   exact adequacyC h
 
 /-- **A checked `main` never goes wrong on the machine with no limit**, with no externs and no
-relaxed rule: every state it reaches is `()` with the empty memory, or steps. This is what a
-program that uses `unbounded_fix` has in place of `checked_runs`.  `[spec §20]` -/
-theorem checked_safe (c : Checked) (hp : c.pins = []) (hΓ : c.ctx = []) (hC : c.C = .ret .unit)
-    {μ₁ : BoCa.BoLo.Heap} {e₁ : Expr}
+relaxed rule: every state it reaches is a value with the empty memory, or steps. This is what a
+program that uses `unbounded_fix` has in place of `checked_runs`; with externs it is
+`IORun.unbounded`.  `[spec §20]` -/
+theorem checked_safe (c : Checked) (hp : c.pins = []) (hΓ : c.ctx = []) {A : CVTy}
+    (hA : A.Persistent) (hC : c.C = .ret A) {μ₁ : BoCa.BoLo.Heap} {e₁ : Expr}
     (hs : BoCa.Fig16.LogRel.Core.StepsU ℍ BoCa.Adequacy.emptyMem c.t.erase μ₁ e₁) :
-    (e₁ = Expr.val BoCa.Val.unit ∧ μ₁ = BoCa.Adequacy.emptyMem) ∨
+    (∃ v : BoCa.Val, e₁ = Expr.val v ∧ μ₁ = BoCa.Adequacy.emptyMem) ∨
       ∃ μ₂ e₂, BoCa.Fig16.LogRel.Core.StepU ℍ μ₁ e₁ μ₂ e₂ := by
   have h := c.deriv hp
   rw [hΓ, hC] at h
-  exact BoCa.Fig16.LogRel.Core.unbounded_safe h hs
+  exact BoCa.Fig16.LogRel.Core.unbounded_safe_obs hA h hs
 
 /-- The Fundamental Property at every checked `main`, under `PinLaw`.  `[spec §29]` -/
 theorem checked_sem_pin (hPin : PinLaw (ℍ := ℍ)) (c : Checked) :

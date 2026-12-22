@@ -172,7 +172,10 @@ at its checked wrapper: Core's `IORun.every_run`, or its loop form, which take n
 `[spec §29, §72]` -/
 def typingReport (c : Frontend.Check.Checked) (loops : Option Bool := none) : String :=
   (if c.e.unbounded then (· ++ "\nunbounded_fix: main may not finish; it never goes wrong and leaves " ++
-    "nothing behind where it does, at every run with no limit (unbounded_safe, Core/Unbounded.lean)")
+    "nothing behind where it does, at every run with no limit (" ++ (match loops with
+      | none => "checked_safe, Frontend/Check/Program.lean"
+      | some false => "IORun.unbounded, Frontend/Check/Externs.lean"
+      | some true => "IORun.loop_unbounded, Frontend/Check/Externs.lean") ++ ")")
    else id) <|
   match c.pins with
   | [] => "typing: unconditional: a CDerives derivation (fundamentalC, adequacyD)" ++
