@@ -130,6 +130,7 @@ def Const.subst (σ : TySubst) : Const → Const
   | .countFold S => .countFold (S.subst σ)
   | .countTry S E => .countTry (S.subst σ) (E.subst σ)
   | .boundedFix A C => .boundedFix (A.subst σ) (C.subst σ)
+  | .unboundedFix A C => .unboundedFix (A.subst σ) (C.subst σ)
   | .withbor1U x A B r => .withbor1U x (A.subst σ) (B.subst σ) (r.subst σ)
   | .withbor2U x b A B r => .withbor2U x b (A.subst σ) (B.subst σ) (r.subst σ)
   | .withlocalU x b A B r => .withlocalU x b (A.subst σ) (B.subst σ) (r.subst σ)

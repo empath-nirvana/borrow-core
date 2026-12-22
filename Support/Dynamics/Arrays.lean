@@ -100,6 +100,29 @@ def fixSelf (s : Val) (k : UInt32) : Val :=
 def boundedFixNext (s : Val) (k : UInt32) (a : Val) : Expr :=
   .app (.val s) (.val (.pair (fixSelf s k) a))
 
+/-- The self-reference `unbounded_fix` hands its step, `d` calls deep, at the limit `m`: `inj₁ ()`
+    at the limit, else `inj₂ (λx. unbounded_fix (s, x))` one call deeper.  `[spec §20]` -/
+def ufixSelf (m : Nat) (s : Val) (d : Nat) : Val :=
+  if m ≤ d then Val.inj₁ Val.unit
+  else Val.inj₂ (Val.lam (.app (.val (.prim (.unboundedFix (d + 1))))
+    (.pair (.val (s.shift 1 0)) (.var 0))))
+
+/-- One step of `unbounded_fix (s, a)`, `d` calls deep, at the limit `m`: the step `s` on its
+    self-reference and the argument.  `[spec §20]` -/
+def unboundedFixNext (m : Nat) (s : Val) (d : Nat) (a : Val) : Expr :=
+  .app (.val s) (.val (.pair (ufixSelf m s d) a))
+
+/-- `self x` is the unbounded fixed point at `x`: the β-step's substitution. -/
+theorem ufixSelf_body_subst (s : Val) (d : Nat) (x : Val) :
+    Expr.subst 0 x (.app (.val (.prim (.unboundedFix d))) (.pair (.val (s.shift 1 0)) (.var 0)))
+      = .app (.val (.prim (.unboundedFix d))) (.val (Val.pair s x)) := by
+  have hs : Expr.subst 0 x ((s.shift 1 0).val) = s.val := by
+    rw [Val.val_shift, Expr.subst_shift 0 0 0 x s.val (Nat.le_refl 0) (Nat.zero_le _),
+      Expr.shift_zero]
+  simp only [Expr.val, Expr.subst, if_pos] at hs ⊢
+  rw [hs]
+  rfl
+
 /-- `self x` is the fixed point at `x`: the β-step's substitution. -/
 theorem fixSelf_body_subst (s : Val) (j : UInt32) (x : Val) :
     Expr.subst 0 x (.app (.val (.prim .boundedFix)) (.pair (.val (s.shift 1 0))

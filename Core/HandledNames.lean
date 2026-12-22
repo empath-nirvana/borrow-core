@@ -639,7 +639,8 @@ theorem hndLit_subst {f : Expr} {j : Nat} {v : Val} (h : isHndLit (f.subst j v) 
           rename_i c; cases c <;> simp at h ⊢
       | .prim (.lit _), _ | .prim .alloc, _ | .prim .free, _ | .prim .load, _ | .prim .store, _
       | .prim (.host _), _ | .prim .tab, _ | .prim .idx, _ | .prim .drop, _ | .prim .split, _
-      | .prim .count, _ | .prim .countTry, _ | .prim .boundedFix, _ | .prim .iterate, _
+      | .prim .count, _ | .prim .countTry, _ | .prim .boundedFix, _ | .prim (.unboundedFix _), _
+      | .prim .iterate, _
       | .prim .perform, _ | .prim .raise, _ | .prim .ubind, _ | .prim .ccatch, _
       | .prim .cfin, _ => simp [Expr.subst, isHndLit] at h
       | .unit, _ | .loc _, _ | .pair _ _, _ | .inj₁ _, _ | .inj₂ _, _ | .lam _, _ | .seq _ _, _
@@ -1984,6 +1985,14 @@ theorem boundedFixNext_le {V W : HIn} {s a : Val} (hs : s.1.hin ≤ V) (ha : a.1
   · exact ⟨by bound, by bound⟩
   · exact ⟨by bound, by bound⟩
 
+theorem unboundedFixNext_le {V W : HIn} {s a : Val} (hs : s.1.hin ≤ V) (ha : a.1.hin ≤ V)
+    (hps : s.1.pn ≤ W) (hpa : a.1.pn ≤ W) (m d : Nat) :
+    (unboundedFixNext m s d a).hin ≤ V ∧ (unboundedFixNext m s d a).pn ≤ W := by
+  simp only [unboundedFixNext, ufixSelf]
+  split
+  · exact ⟨by bound, by bound⟩
+  · exact ⟨by bound, by bound⟩
+
 theorem iterNext_le {V W : HIn} {f s : Val} (hf : f.1.hin ≤ V) (hs : s.1.hin ≤ V)
     (hpf : f.1.pn ≤ W) (hps : s.1.pn ≤ W) (hdiv : HIn.one divEff ≤ W) :
     (iterNext f s).hin ≤ V ∧ (iterNext f s).pn ≤ W := by
@@ -2255,6 +2264,10 @@ theorem head_hin {V : HIn} (h0 : HIn.one 0 ≤ V) {μ μ' : Heap} {a a' : Expr}
       have hf := prim_app_hin (by decide) ha
       simp only [Expr.val, Val.pair, Expr.hin, append_le_iff] at hf
       exact (boundedFixNext_le (W := HIn.top) hf.1 hf.2.2 (le_of_any rfl) (le_of_any rfl) k).1
+  | unboundedFix s d x =>
+      have hf := prim_app_hin (by simp) ha
+      simp only [Expr.val, Val.pair, Expr.hin, append_le_iff] at hf
+      exact (unboundedFixNext_le (W := HIn.top) hf.1 hf.2 (le_of_any rfl) (le_of_any rfl) _ d).1
   | iterate f s =>
       have hf := prim_app_hin (by decide) ha
       simp only [Expr.val, Val.pair, Expr.hin, append_le_iff] at hf
@@ -2392,6 +2405,10 @@ theorem head_pn {W : HIn} (hdiv : HIn.one divEff ≤ W) {μ μ' : Heap} {a a' : 
       have hf := prim_app_pn (by decide) ha
       simp only [Expr.val, Val.pair, Expr.pn, append_le_iff] at hf
       exact (boundedFixNext_le (V := HIn.top) (le_of_any rfl) (le_of_any rfl) hf.1 hf.2.2 k).2
+  | unboundedFix s d x =>
+      have hf := prim_app_pn (by simp) ha
+      simp only [Expr.val, Val.pair, Expr.pn, append_le_iff] at hf
+      exact (unboundedFixNext_le (V := HIn.top) (le_of_any rfl) (le_of_any rfl) hf.1 hf.2 _ d).2
   | iterate f s =>
       have hf := prim_app_pn (by decide) ha
       simp only [Expr.val, Val.pair, Expr.pn, append_le_iff] at hf
@@ -2585,6 +2602,11 @@ theorem head_fl {V W : HIn} (hW : W ≤ V) (h0 : HIn.one 0 ≤ V) {μ μ' : Heap
       simp only [Val.pair, Expr.hin, append_le_iff] at hf
       exact le_trans (fl_le_hin _)
         (boundedFixNext_le (W := HIn.top) hf.1 hf.2.2 (le_of_any rfl) (le_of_any rfl) k).1
+  | unboundedFix s d x =>
+      have hf := val_hin_of_fl (v := Val.pair s x) (prim_app_fl (by simp) (by simp) ha)
+      simp only [Val.pair, Expr.hin, append_le_iff] at hf
+      exact le_trans (fl_le_hin _)
+        (unboundedFixNext_le (W := HIn.top) hf.1 hf.2 (le_of_any rfl) (le_of_any rfl) _ d).1
   | iterate f s =>
       have hf := val_hin_of_fl (v := Val.pair f s) (prim_app_fl (by decide) (by decide) ha)
       simp only [Val.pair, Expr.hin, append_le_iff] at hf

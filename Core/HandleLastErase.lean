@@ -149,6 +149,7 @@ theorem head_upd_off {μ μ' : Heap} {a a' : Expr} {ℓ : Loc} (u : Val) (h : He
   | count => exact .count _ _ _ _ _
   | countTry => exact .countTry _ _ _ _ _
   | boundedFix => exact .boundedFix _ _ _ _
+  | unboundedFix => exact .unboundedFix _ _ _ _
   | iterate => exact .iterate _ _ _
   | hret => exact .hret _ _ _ _ _ _
   | hop n i qs hr hs c v K hc hK => exact .hop _ n i qs hr hs c v K hc hK

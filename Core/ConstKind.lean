@@ -6,7 +6,7 @@ import Core.Arrays
 import Core.SliceOps
 import Core.SliceCopy
 import Core.CountFold
-import Core.BoundedFix
+import Core.UnboundedFix
 import Core.FoldReuse
 import Core.FoldOwnG
 import Core.Nu
@@ -76,6 +76,8 @@ inductive ConstKind where
   | countTry (S E : VTy)
   /-- `bounded_fix`.  `[spec §20]` -/
   | boundedFix (A : VTy) (C : CTy)
+  /-- `unbounded_fix`.  `[spec §20]` -/
+  | unboundedFix (A : VTy) (C : CTy)
   /-- `iterate` at a row holding `Div`.  `[spec §14]` -/
   | iterate (S : Row) (St B R : VTy)
   /-- `div_fuel`.  `[spec §14]` -/
@@ -141,6 +143,7 @@ def E : ConstKind → Expr
   | countFold _ => .val (.prim .count)
   | countTry .. => .val (.prim .countTry)
   | boundedFix .. => .val (.prim .boundedFix)
+  | unboundedFix .. => .val (.prim (.unboundedFix 0))
   | iterate .. => .val (.prim .iterate)
   | divFuel .. => .val divFuelV
   | sliceBorrowM .. => BoCa.withbor
@@ -196,6 +199,7 @@ def ty : ConstKind → Lifetime.Life → VTy
   | countFold S, _ => countFoldTy S
   | countTry S E, _ => countTryTy S E
   | boundedFix A C, _ => boundedFixTy A C
+  | unboundedFix A C, _ => unboundedFixTy A C
   | iterate S St B R, _ => iterTy S St B R
   | divFuel S A, _ => divFuelTy S A
   | sliceBorrowM A B x, bnd => sliceBorrowMTy x bnd A B

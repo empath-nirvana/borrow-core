@@ -29,7 +29,7 @@ inductive CKw where
   | arrayRelease | sliceBorrowMut | sliceBorrowImm | sliceGetMut | sliceLenMut
   | sliceSplitImm | sliceSplitMut | sliceEmptyImm | sliceEmptyMut | sliceReplaceMut | sliceSwapMut
   | sliceCopyMut
-  | countFold | countTry | boundedFix
+  | countFold | countTry | boundedFix | unboundedFix
   | withbor1U | withbor2U | withbor3U | withloadU | sliceBorrowMutU | sliceBorrowImmU | withlocalU
   | withlocalLoop
   deriving DecidableEq, Repr
@@ -61,7 +61,7 @@ def CKw.str : CKw → String
   | .sliceReplaceMut => "slice_replace_mut" | .sliceSwapMut => "slice_swap_mut"
   | .sliceCopyMut => "slice_copy_mut"
   | .countFold => "count_fold" | .countTry => "count_try"
-  | .boundedFix => "bounded_fix"
+  | .boundedFix => "bounded_fix" | .unboundedFix => "unbounded_fix"
   | .withbor1U => "withbor1u" | .withbor2U => "withbor2u" | .withbor3U => "withbor3u"
   | .withloadU => "withloadu" | .sliceBorrowMutU => "slice_borrow_mut_u"
   | .sliceBorrowImmU => "slice_borrow_imm_u"
@@ -79,7 +79,7 @@ def CKw.all : List CKw :=
    .arrayRelease, .sliceBorrowMut, .sliceBorrowImm, .sliceGetMut, .sliceLenMut,
    .sliceSplitImm, .sliceSplitMut, .sliceEmptyImm, .sliceEmptyMut, .sliceReplaceMut,
    .sliceSwapMut, .sliceCopyMut,
-   .countFold, .countTry, .boundedFix,
+   .countFold, .countTry, .boundedFix, .unboundedFix,
    .withbor1U, .withbor2U, .withbor3U, .withloadU, .sliceBorrowMutU, .sliceBorrowImmU, .withlocalU,
    .withlocalLoop]
 
@@ -99,7 +99,7 @@ def CKw.sig : CKw → List ArgKind
   | .sliceBorrowMut | .sliceBorrowImm => [binder, life, ty, ty]
   | .swap | .foldOwn | .foldReuse | .fixd | .unfoldS | .countTry => [ty, ty]
   | .unfold => [cty, ty]
-  | .boundedFix => [ty, cty]
+  | .boundedFix | .unboundedFix => [ty, cty]
   | .copy | .releaseImm | .releaseMut => [life, ty]
   | .releaseUnk | .tokMint | .tokBurn => []
   | .withbor1 => [binder, ty, ty]
@@ -183,6 +183,7 @@ def Const.ofArgs : CKw → List Arg → Option Const
   | .countFold, [.ty S] => some (.countFold S)
   | .countTry, [.ty S, .ty E] => some (.countTry S E)
   | .boundedFix, [.ty A, .cty C] => some (.boundedFix A C)
+  | .unboundedFix, [.ty A, .cty C] => some (.unboundedFix A C)
   | .withbor1U, [.binder x, .ty A, .ty B, .row r] => some (.withbor1U x A B r)
   | .withbor2U, [.binder x, .life b, .ty A, .ty B, .row r] => some (.withbor2U x b A B r)
   | .withlocalU, [.binder x, .life b, .ty A, .ty B, .row r] => some (.withlocalU x b A B r)
@@ -260,6 +261,7 @@ def Const.toArgs : Const → CKw × List Arg
   | .countFold S => (.countFold, [.ty S])
   | .countTry S E => (.countTry, [.ty S, .ty E])
   | .boundedFix A C => (.boundedFix, [.ty A, .cty C])
+  | .unboundedFix A C => (.unboundedFix, [.ty A, .cty C])
   | .withbor1U x A B r => (.withbor1U, [.binder x, .ty A, .ty B, .row r])
   | .withbor2U x b A B r => (.withbor2U, [.binder x, .life b, .ty A, .ty B, .row r])
   | .withlocalU x b A B r => (.withlocalU, [.binder x, .life b, .ty A, .ty B, .row r])

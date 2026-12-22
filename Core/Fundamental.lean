@@ -6,7 +6,7 @@ import Core.Arrays
 import Core.SliceOps
 import Core.SliceCopy
 import Core.CountFold
-import Core.BoundedFix
+import Core.UnboundedFix
 import Core.FoldReuse
 import Core.FoldOwnG
 import Core.Nu
@@ -292,6 +292,7 @@ theorem constK_compatX {Δ : LifeCtx} {Γ : Ctx VTy} (k : ConstKind) (hk : k.OK 
   | countFold => exact countFold_compatX hΓ
   | countTry => exact countTry_compatX hΓ
   | boundedFix => exact boundedFix_compatX hΓ
+  | unboundedFix => exact unboundedFix_compatX hΓ
   | iterate => exact iterate_compatX hk hΓ
   | divFuel => exact divFuel_compatX hk hΓ
   | sliceBorrowM _ _ x =>

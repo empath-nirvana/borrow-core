@@ -299,6 +299,10 @@ theorem CDerives.boundedFix {Δ Γ} (A : VTy) (C : CTy) (hΓ : Ctx.DeadP Γ) :
     CDerives Δ Γ (.val (.prim .boundedFix)) (.val (boundedFixTy A C)) :=
   (CDerivesX.boundedFix (I := {}) A C hΓ)
 
+theorem CDerives.unboundedFix {Δ Γ} (A : VTy) (C : CTy) (hΓ : Ctx.DeadP Γ) :
+    CDerives Δ Γ (.val (.prim (.unboundedFix 0))) (.val (unboundedFixTy A C)) :=
+  (CDerivesX.unboundedFix (I := {}) A C hΓ)
+
 theorem CDerives.iterate {Δ Γ} (S : Row) (St B R : VTy) (hS : Row.divB S = true) (hΓ : Ctx.DeadP Γ) :
     CDerives Δ Γ (.val (.prim .iterate)) (.val (iterTy S St B R)) :=
   (CDerivesX.iterate (I := {}) S St B R trivial hS hΓ)
@@ -798,6 +802,10 @@ theorem CDerivesAt.countTry {Ξ : EffCtx} {Δ Γ} (S E : VTy) (hΓ : Ctx.DeadP �
 theorem CDerivesAt.boundedFix {Ξ : EffCtx} {Δ Γ} (A : VTy) (C : CTy) (hΓ : Ctx.DeadP Γ) :
     CDerivesAt Ξ Δ Γ (.val (.prim .boundedFix)) (.val (boundedFixTy A C)) :=
   (CDerivesX.boundedFix (I := {ties := some Ξ}) A C hΓ)
+
+theorem CDerivesAt.unboundedFix {Ξ : EffCtx} {Δ Γ} (A : VTy) (C : CTy) (hΓ : Ctx.DeadP Γ) :
+    CDerivesAt Ξ Δ Γ (.val (.prim (.unboundedFix 0))) (.val (unboundedFixTy A C)) :=
+  (CDerivesX.unboundedFix (I := {ties := some Ξ}) A C hΓ)
 
 theorem CDerivesAt.iterate {Ξ : EffCtx} {Δ Γ} (S : Row) (St B R : VTy) (hAt : RowAt Ξ S) (hS : Row.divB S = true) (hΓ : Ctx.DeadP Γ) :
     CDerivesAt Ξ Δ Γ (.val (.prim .iterate)) (.val (iterTy S St B R)) :=
@@ -1310,6 +1318,10 @@ theorem CDerivesP.countTry {Δ Γ} (S E : VTy) (hΓ : Ctx.DeadP Γ) :
 theorem CDerivesP.boundedFix {Δ Γ} (A : VTy) (C : CTy) (hΓ : Ctx.DeadP Γ) :
     CDerivesP Δ Γ (.val (.prim .boundedFix)) (.val (boundedFixTy A C)) :=
   (CDerivesX.boundedFix (I := {pin := true}) A C hΓ)
+
+theorem CDerivesP.unboundedFix {Δ Γ} (A : VTy) (C : CTy) (hΓ : Ctx.DeadP Γ) :
+    CDerivesP Δ Γ (.val (.prim (.unboundedFix 0))) (.val (unboundedFixTy A C)) :=
+  (CDerivesX.unboundedFix (I := {pin := true}) A C hΓ)
 
 theorem CDerivesP.iterate {Δ Γ} (S : Row) (St B R : VTy) (hS : Row.divB S = true) (hΓ : Ctx.DeadP Γ) :
     CDerivesP Δ Γ (.val (.prim .iterate)) (.val (iterTy S St B R)) :=

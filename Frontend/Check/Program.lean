@@ -1,3 +1,4 @@
+import Core.Unbounded
 import Frontend.Check.Checker
 import Frontend.Elab.Pipeline
 import Frontend.Check.Copies
@@ -106,6 +107,22 @@ def Pins.assurance : Pins → String
       | [] => none
       | xs => some s!"{r} at {", ".intercalate xs}"
     s!"assurance: PinLaw ({"; ".intercalate parts})"
+
+/-- Whether a term uses `unbounded_fix`: the program may run forever.  `[spec §20]` -/
+def _root_.BoCa.Expr.unbounded : BoCa.Expr → Bool
+  | .var _ | .unit | .loc _ => false
+  | .prim (.unboundedFix _) => true
+  | .prim _ => false
+  | .pair a b | .seq a b | .letpair a b | .app a b => a.unbounded || b.unbounded
+  | .case a b c => a.unbounded || b.unbounded || c.unbounded
+  | .inj₁ a | .inj₂ a | .lam a => a.unbounded
+
+/-- What `bcc check` prints of a checked `main`: its assurance, and, when it uses `unbounded_fix`,
+that the theorem is the one for the machine with no limit (`checked_safe`): it never goes wrong and
+leaves nothing behind, and it may not finish.  `[spec §20, §29]` -/
+def Checked.assurance (c : Checked) : String :=
+  c.pins.assurance ++ if c.e.unbounded then ", may not finish (unbounded_fix)" else ""
+
 -- `HandlerLawN` sites (`Core/Assumptions.lean`) become reportable once the checker emits a
 -- `Const791` constant; it emits none, and `fundamentalC_pin` reads no hypothesis but `PinLaw`.
 
@@ -342,7 +359,7 @@ def checkElaborated (el : Frontend.Elab.Elaborated) (wrapped : Bool) : Except Er
   -- The assurance of `main`'s derivation (SPEC §29): unconditional, or under `PinLaw` at the
   -- relaxed rules it uses.
   let assurance := match rep.main with
-    | some c => [c.pins.assurance]
+    | some c => [c.assurance]
     | none => []
   let rep := { rep with lines := rep.lines ++ loops.eraseDups ++ fx.eraseDups ++ assurance, handles }
   if wrapped then return rep
@@ -510,6 +527,18 @@ theorem checked_runs (c : Checked) (hp : c.pins = []) (hΓ : c.ctx = []) (hC : c
   have h := c.deriv hp
   rw [hΓ, hC] at h
   exact adequacyC h
+
+/-- **A checked `main` never goes wrong on the machine with no limit**, with no externs and no
+relaxed rule: every state it reaches is `()` with the empty memory, or steps. This is what a
+program that uses `unbounded_fix` has in place of `checked_runs`.  `[spec §20]` -/
+theorem checked_safe (c : Checked) (hp : c.pins = []) (hΓ : c.ctx = []) (hC : c.C = .ret .unit)
+    {μ₁ : BoCa.BoLo.Heap} {e₁ : Expr}
+    (hs : BoCa.Fig16.LogRel.Core.StepsU ℍ BoCa.Adequacy.emptyMem c.t.erase μ₁ e₁) :
+    (e₁ = Expr.val BoCa.Val.unit ∧ μ₁ = BoCa.Adequacy.emptyMem) ∨
+      ∃ μ₂ e₂, BoCa.Fig16.LogRel.Core.StepU ℍ μ₁ e₁ μ₂ e₂ := by
+  have h := c.deriv hp
+  rw [hΓ, hC] at h
+  exact BoCa.Fig16.LogRel.Core.unbounded_safe h hs
 
 /-- The Fundamental Property at every checked `main`, under `PinLaw`.  `[spec §29]` -/
 theorem checked_sem_pin (hPin : PinLaw (ℍ := ℍ)) (c : Checked) :

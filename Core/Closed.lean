@@ -631,6 +631,16 @@ theorem closed_head {μ μ' : Heap} {a a' : Expr} (h : Head (ℍ := ℍ) μ a μ
       · simp only [Val.inj₂, Val.lam, closedAt, Val.prim, Val.i32, Bool.and_eq_true,
           val_shift_closed ha.2.1, decide_eq_true_eq]
         exact ⟨trivial, closedAt_mono _ ha.2.1 (by omega), trivial, by omega⟩
+  | unboundedFix s' d a =>
+      simp only [closedAt, Expr.val, Val.prim, Val.pair, Bool.and_eq_true] at ha
+      refine ⟨?_, hμ⟩
+      simp only [unboundedFixNext, closedAt, Expr.val, Val.pair, Bool.and_eq_true]
+      refine ⟨ha.2.1, ?_, ha.2.2⟩
+      simp only [ufixSelf]; split
+      · rfl
+      · simp only [Val.inj₂, Val.lam, closedAt, Val.prim, Bool.and_eq_true,
+          val_shift_closed ha.2.1, decide_eq_true_eq]
+        exact ⟨trivial, closedAt_mono _ ha.2.1 (by omega), by omega⟩
   | iterate f s' =>
       simp only [closedAt, Expr.val, Val.prim, Val.pair, Bool.and_eq_true] at ha
       refine ⟨?_, hμ⟩

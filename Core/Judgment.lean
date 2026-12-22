@@ -6,7 +6,7 @@ import Core.Arrays
 import Core.SliceOps
 import Core.SliceCopy
 import Core.CountFold
-import Core.BoundedFix
+import Core.UnboundedFix
 import Core.FoldReuse
 import Core.FoldOwnG
 import Core.Nu
@@ -799,6 +799,13 @@ computation type.  `[spec §20]` -/
 theorem CDerivesX.boundedFix {I : JIdx} {Δ Γ} (A : VTy) (C : CTy) (hΓ : Ctx.DeadP Γ) :
     CDerivesX I Δ Γ (.val (.prim .boundedFix)) (.val (boundedFixTy A C)) :=
   .constK (.boundedFix A C) (JIdx.rowOK_nil I) trivial hΓ
+
+/-- `unbounded_fix : !U(!U((1 ⊕ !U(A ⊸ C)) ⊗ A ⊸ C) ⊗ A ⊸ C)`, the step `unboundedFix`: the
+fixed point with no budget. Total at every host, whose limit is finite; safe with no limit
+(`Core/Unbounded.lean`).  `[spec §20]` -/
+theorem CDerivesX.unboundedFix {I : JIdx} {Δ Γ} (A : VTy) (C : CTy) (hΓ : Ctx.DeadP Γ) :
+    CDerivesX I Δ Γ (.val (.prim (.unboundedFix 0))) (.val (unboundedFixTy A C)) :=
+  .constK (.unboundedFix A C) (JIdx.rowOK_nil I) trivial hΓ
 
 /-- `iterate : !U(!U(S ⊸ F_Σ(B ⊕ S) & F_Σ R) ⊗ S ⊸ F_Σ(B ⊕ R))` at a row holding `Div`, the
 step `iterate`: the loop that ticks at each back edge.  `[spec §14]` -/

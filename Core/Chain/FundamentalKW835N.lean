@@ -140,6 +140,7 @@ theorem constK_compatN {Δ : LifeCtx} {Γ : Ctx VTy} (k : ConstKind) (hk : k.OK 
   | countFold => exact countFold_compatN hΓ
   | countTry => exact countTry_compatN hΓ
   | boundedFix => exact boundedFix_compatN hΓ
+  | unboundedFix => exact unboundedFix_compatN hΓ
   | iterate => exact iterate_compatN hk hΓ
   | divFuel => exact divFuel_compatN hk hΓ
   | sliceBorrowM _ _ x =>

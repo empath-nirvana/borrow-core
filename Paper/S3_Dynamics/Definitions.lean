@@ -620,6 +620,11 @@ inductive Head {ℍ : Host} [HostIs ℍ] : Heap → Expr → Heap → Expr → P
   | boundedFix (μ : Heap) (s : Val) (k : UInt32) (a : Val) :
       Head μ (.app (.val (.prim .boundedFix)) (.val (.pair s (.pair (.i32 k) a)))) μ
         (boundedFixNext s k a)
+  /-- `(μ, unbounded_fix (s, a)) ↦ (μ, unboundedFixNext m s d a)`, `m` the host's limit.
+      `[spec §20]` -/
+  | unboundedFix (μ : Heap) (s : Val) (d : Nat) (a : Val) :
+      Head μ (.app (.val (.prim (.unboundedFix d))) (.val (.pair s a))) μ
+        (unboundedFixNext ℍ.fixLimit s d a)
   /-- `(μ, iterate (f, s)) ↦ (μ, iterNext f s)`.  `[spec §14]` -/
   | iterate (μ : Heap) (f s : Val) :
       Head μ (.app (.val (.prim .iterate)) (.val (.pair f s))) μ (iterNext f s)

@@ -228,6 +228,8 @@ def Op.ofPrim? : Prim → Option Op
   | .countTry => some .countTry
   -- `bounded_fix` is converted to codes of its own (`fixValue`).
   | .boundedFix => none
+  -- `unbounded_fix`: the new backend only (`primValue` refuses it).
+  | .unboundedFix _ => none
   -- `iterate` is replaced by its fixed point before conversion (`expandIter`).
   | .iterate => none
   | .store => none
@@ -271,6 +273,7 @@ def fixValue : CM Tm := do
 def primValue : Prim → CM Tm
   | .lit c => pure (.lit c)
   | .boundedFix => fixValue
+  | .unboundedFix _ => throw "unbounded_fix is compiled by the new backend only"
   | .store => do
       let l ← fresh; let l' ← fresh; let v ← fresh
       let c₂ ← register ⟨[l'], v, .prim .store [l', v]⟩

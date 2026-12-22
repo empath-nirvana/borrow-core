@@ -26,7 +26,7 @@ open BoCa.Fig16.LogRel.Core (CDerives CDerivesAt CDerivesP Jdg VFree VOutlives V
 open BoCa.Fig16.LogRel.Core (ConstKind rowAt_nil mintTy burnTy axSwapTy axCopyTy axForgetImmTy
   axForgetMutTy axForgetUnkTy axWithbor1Ty axWithbor2Ty axWithbor3Ty axWithloadTy axWithswapTy
   hostSig algTy foldTy algOTy algRTy foldOTy unfoldTy arrNewTy arrFreeTy arrSizeTy arrReplaceTy
-  arrLenTy arrGetTy arrCopyTy arrReleaseTy countFoldTy countTryTy boundedFixTy sliceBorrowMTy
+  arrLenTy arrGetTy arrCopyTy arrReleaseTy countFoldTy countTryTy boundedFixTy unboundedFixTy sliceBorrowMTy
   sliceBorrowITy sliceGetMTy sliceLenMTy sliceSplitITy sliceSplitMTy sliceReplaceMTy sliceSwapMTy
   sliceCopyMTy)
 
@@ -525,6 +525,10 @@ def synConst (E : Env) (Δ : LifeCtx) (T : List CVTy) (sp : Span) :
       let A ← E.elabV Δ A
       let C ← E.elabC Δ C
       (cConst sp (.boundedFix A C) (boundedFixTy A C) trivial)
+  | .unboundedFix A C => do
+      let A ← E.elabV Δ A
+      let C ← E.elabC Δ C
+      (cConst sp (.unboundedFix A C) (unboundedFixTy A C) trivial)
   | .sliceBorrowMut _ b A B => do
       let b ← E.elabL Δ b
       let A ← E.elabV Δ A

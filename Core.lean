@@ -104,6 +104,8 @@ import Core.Tied
 import Core.InsertDead
 import Core.PinLaw
 import Core.PinFundamental
+import Core.UnboundedFix
+import Core.Unbounded
 import Core.AwaitCancel
 import Core.LetCopy
 import Core.RaiseNames
