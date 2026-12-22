@@ -16,3 +16,7 @@ BoCa.Fig16.LogRel.Core.Check.Row.resumeOCB_sound
 BoCa.Fig16.LogRel.Core.then_compatC_div
 BoCa.Fig16.LogRel.Core.cwp_then_div
 BoCa.Fig16.LogRel.Core.cwp_bind_le
+BoCa.Fig16.LogRel.Core.adequacyD_obs_pin
+BoCa.Fig16.LogRel.Core.externs_every_run_pin
+BoCa.Fig16.LogRel.Core.externs_loop_every_run_pin
+BoCa.Fig16.LogRel.Core.unbounded_safe_obs_pin

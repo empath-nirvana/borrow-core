@@ -1,4 +1,4 @@
-import Core.Unbounded
+import Core.PinRuns
 import Frontend.Check.Checker
 import Frontend.Elab.Pipeline
 import Frontend.Check.Copies
@@ -539,6 +539,17 @@ theorem checked_safe (c : Checked) (hp : c.pins = []) (hΓ : c.ctx = []) {A : CV
   have h := c.deriv hp
   rw [hΓ, hC] at h
   exact BoCa.Fig16.LogRel.Core.unbounded_safe_obs hA h hs
+
+/-- `checked_safe` for a `main` that uses a relaxed rule, under `PinLaw` at every limit.
+`[spec §20, §29]` -/
+theorem checked_safe_pin (hPin : ∀ m, @PinLaw (ℍ.withLimit m) ⟨⟩) (c : Checked) (hΓ : c.ctx = [])
+    {A : CVTy} (hA : A.Persistent) (hC : c.C = .ret A) {μ₁ : BoCa.BoLo.Heap} {e₁ : Expr}
+    (hs : BoCa.Fig16.LogRel.Core.StepsU ℍ BoCa.Adequacy.emptyMem c.t.erase μ₁ e₁) :
+    (∃ v : BoCa.Val, e₁ = Expr.val v ∧ μ₁ = BoCa.Adequacy.emptyMem) ∨
+      ∃ μ₂ e₂, BoCa.Fig16.LogRel.Core.StepU ℍ μ₁ e₁ μ₂ e₂ := by
+  have h := c.derivP
+  rw [hΓ, hC] at h
+  exact BoCa.Fig16.LogRel.Core.unbounded_safe_obs_pin hPin hA h hs
 
 /-- The Fundamental Property at every checked `main`, under `PinLaw`.  `[spec §29]` -/
 theorem checked_sem_pin (hPin : PinLaw (ℍ := ℍ)) (c : Checked) :

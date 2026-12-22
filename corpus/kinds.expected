@@ -68,6 +68,11 @@ corpus/async-r1-local-borrows.bc 1.0 cancellable stored: machine: a path of the 
 corpus/async-r1-local-borrows.bc 2.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-r1-nested.bc 1.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-r1-step-lend.bc 1.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-r1-unbounded.bc 3.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-r1-unbounded.bc 3.1 cancellable tail: -; agree
+corpus/async-r1-unbounded.bc 2.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-r1-unbounded.bc 2.1 cancellable tail: -; agree
+corpus/async-r1-unbounded.bc 1.0 cancellable abortive: branch; agree
 corpus/async-race.bc 1.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-race.bc 1.1 cancellable tail: -; agree
 corpus/async-race.bc 5.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
