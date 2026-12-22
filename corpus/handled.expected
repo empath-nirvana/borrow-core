@@ -85,7 +85,7 @@ corpus/async-bank.bc 4.0 abortive: branch; condition 2 holds; -
 corpus/async-bank.bc 1.0 stored: machine; condition 2 holds; -
 corpus/async-bank.bc 1.1 tail: -; condition 2 holds; -
 corpus/async-bank.bc 2.0 abortive: branch; condition 2 holds; -
-corpus/async-borrow.bc flows [0, 1, 2, 3, 4, 4294967295], finaliser; main [1, 2, 3, 4], finaliser
+corpus/async-borrow.bc flows [0, 2, 3, 4, 4294967295], finaliser; main [1, 2, 3, 4], finaliser
 corpus/async-borrow.bc 37:26: handle 4: inside [], finaliser; row []; ops 4.0 stored, 4.1 tail; names 4.0 [], 4.1 []; condition 2 holds
 corpus/async-borrow.bc 38:26: handle 3: inside []; row []; ops 3.0 stored, 3.1 tail; names 3.0 [], 3.1 []; condition 2 holds
 corpus/async-borrow.bc 39:7: handle 2: inside [], finaliser; row []; ops 2.0 abortive; names 2.0 []; condition 2 holds
@@ -103,6 +103,13 @@ corpus/async-cancel.bc 2.0 stored: machine; condition 2 holds; -
 corpus/async-cancel.bc 2.1 tail: -; condition 2 holds; -
 corpus/async-cancel.bc 1.0 stored: machine; condition 2 holds; -
 corpus/async-cancel.bc 1.1 tail: -; condition 2 holds; -
+corpus/async-events-unbounded.bc flows [0, 1, 2, 3, 4294967295]; main [1, 2, 3]
+corpus/async-events-unbounded.bc 111:19: handle 3: inside []; row []; ops 3.0 stored; names 3.0 []; condition 2 holds
+corpus/async-events-unbounded.bc 112:19: handle 2: inside []; row []; ops 2.0 stored; names 2.0 []; condition 2 holds
+corpus/async-events-unbounded.bc 113:19: handle 1: inside []; row []; ops 1.0 stored; names 1.0 []; condition 2 holds
+corpus/async-events-unbounded.bc 3.0 stored: machine; condition 2 holds; -
+corpus/async-events-unbounded.bc 2.0 stored: machine; condition 2 holds; -
+corpus/async-events-unbounded.bc 1.0 stored: machine; condition 2 holds; -
 corpus/async-lend-slots.bc flows [0, 1, 2, 4294967295], finaliser; main [1, 2], finaliser
 corpus/async-lend-slots.bc 35:19: handle 2: inside [], finaliser; row []; ops 2.0 stored, 2.1 tail; names 2.0 [], 2.1 []; condition 2 holds
 corpus/async-lend-slots.bc 36:19: handle 1: inside [], finaliser; row []; ops 1.0 stored, 1.1 tail; names 1.0 [], 1.1 []; condition 2 holds
@@ -247,6 +254,13 @@ corpus/async-stack-nested.bc 2.0 abortive: branch; condition 2 holds; -
 corpus/async-stack-nested.bc 3.0 stored: machine; condition 2 holds; -
 corpus/async-stack-nested.bc 3.1 tail: -; condition 2 holds; -
 corpus/async-stack-nested.bc 4.0 abortive: branch; condition 2 holds; -
+corpus/async-start-children.bc flows [0, 1, 2, 4294967295]; main [1, 2]
+corpus/async-start-children.bc 77:15: handle 2: inside []; row []; ops 2.0 stored, 2.1 stored; names 2.0 [], 2.1 []; condition 2 holds
+corpus/async-start-children.bc 60:27: handle 1: inside []; row []; ops 1.0 stored, 1.1 stored; names 1.0 [], 1.1 []; condition 2 holds
+corpus/async-start-children.bc 2.0 stored: machine; condition 2 holds; -
+corpus/async-start-children.bc 2.1 stored: machine; condition 2 holds; -
+corpus/async-start-children.bc 1.0 stored: machine; condition 2 holds; -
+corpus/async-start-children.bc 1.1 stored: machine; condition 2 holds; -
 corpus/async-timers.bc flows [0, 1, 2, 3, 4, 4294967295], finaliser; main [1, 2, 3, 4], finaliser
 corpus/async-timers.bc 99:24: handle 4: inside []; row []; ops 4.0 stored; names 4.0 []; condition 2 holds
 corpus/async-timers.bc 100:25: handle 3: inside []; row []; ops 3.0 stored; names 3.0 []; condition 2 holds
@@ -288,7 +302,7 @@ corpus/async-worker-pool.bc 3.0 stored: machine; condition 2 holds; -
 corpus/async-worker-pool.bc 3.1 tail: -; condition 2 holds; -
 corpus/async-worker-pool.bc 2.0 stored: machine; condition 2 holds; -
 corpus/async-worker-pool.bc 2.1 tail: -; condition 2 holds; -
-corpus/async-workers-scoped.bc flows [0, 1, 2, 3, 4, 4294967295], finaliser; main [1, 2, 3, 4], finaliser
+corpus/async-workers-scoped.bc flows [0, 2, 3, 4, 4294967295], finaliser; main [1, 2, 3, 4], finaliser
 corpus/async-workers-scoped.bc 33:26: handle 4: inside []; row []; ops 4.0 stored, 4.1 tail; names 4.0 [], 4.1 []; condition 2 holds
 corpus/async-workers-scoped.bc 34:26: handle 3: inside []; row []; ops 3.0 stored, 3.1 tail; names 3.0 [], 3.1 []; condition 2 holds
 corpus/async-workers-scoped.bc 35:7: handle 2: inside [], finaliser; row []; ops 2.0 abortive; names 2.0 []; condition 2 holds
@@ -299,7 +313,7 @@ corpus/async-workers-scoped.bc 3.0 stored: machine; condition 2 holds; -
 corpus/async-workers-scoped.bc 3.1 tail: -; condition 2 holds; -
 corpus/async-workers-scoped.bc 2.0 abortive: branch; condition 2 holds; -
 corpus/async-workers-scoped.bc 1.0 abortive: branch; condition 2 holds; -
-corpus/async-workers-unbounded.bc flows [0, 1, 2, 3, 4294967295]; main [1, 2, 3]
+corpus/async-workers-unbounded.bc flows [0, 2, 3, 4294967295]; main [1, 2, 3]
 corpus/async-workers-unbounded.bc 57:26: handle 3: inside []; row []; ops 3.0 stored, 3.1 tail; names 3.0 [], 3.1 []; condition 2 holds
 corpus/async-workers-unbounded.bc 58:26: handle 2: inside []; row []; ops 2.0 stored, 2.1 tail; names 2.0 [], 2.1 []; condition 2 holds
 corpus/async-workers-unbounded.bc 63:13: handle 1: inside []; row []; ops 1.0 abortive; names 1.0 []; condition 2 holds
