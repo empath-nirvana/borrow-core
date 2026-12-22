@@ -1,4 +1,4 @@
--- expect: 17:13: the clauses box `κ` at `('r /\ 'main /\ top)`, so the handled computation's context must outlive it: `k`, of type `imm 'r i32`, is used inside, and it cannot be shown to outlive `('r /\ 'main /\ top)`
+-- expect: 17:13: the clauses box `κ` at `'r`, so the handled computation's context must outlive it: `k`, of type `imm 'r i32`, is used inside, and it cannot be shown to outlive `'r`
 -- A task that captures an outer borrow, spawned with no scope below it (SPEC §32): `spawn_in`'s
 -- bound is the meet of the lifetimes in scope, here `'r` itself, and BOXED-κ's context premise
 -- asks the task's captures to outlive it strictly, `imm 'r i32 ⊐ 'r` (SPEC §23: the `Imm` rule is
