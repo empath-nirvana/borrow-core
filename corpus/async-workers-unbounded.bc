@@ -1,11 +1,7 @@
 -- The worker pool of `corpus/async-workers-scoped.bc` under a scheduler with no limit (SPEC §20,
--- `unbounded_fix`): `run_all` runs rounds until every task has finished, inside the borrow the
+-- `unbounded_fix`): `run_all_in` runs rounds until every task has finished, inside the borrow the
 -- tasks share, where `run_in` takes a number of rounds. `main` lends its configuration `imm`; each
 -- worker holds a copy of the borrow across its `await`s.
---
--- The step of `run_all` gets itself as `inr go`, and calls it in tail position while a task is
--- pending, so the rounds are a loop. Its `inl` arm is where a fixed point with a budget would stop:
--- the machine has no limit and never takes it. It cancels what is left and answers the values so far.
 --
 -- `assurance: unconditional, may not finish (unbounded_fix)`: the program never goes wrong and leaks
 -- nothing; that it finishes is not claimed.
@@ -25,28 +21,6 @@ fn worker<'c>(cfg: imm 'c Config, first: i32, jobs: i32) -> i32 with Async =
   };
   sum
 
--- One turn of the scheduler over `n` slots, `self` the next turn.
-fn turn_all[A]<'d>(n: i32, slots: SlotsIn[A]<'d>, go: 1 + !U (i32 * SlotsIn[A]<'d> -o F List[A])) -> List[A] =
-  let (b, pending) = round_in(n, slots);
-  let slots = rev_in(n, b);
-  if pending {
-    match go {
-      inl u -> let (vs, cut) = values_in(n, slots); vs
-    | inr g -> g2 <- return unbang g; a <- return (n, slots); force g2 a
-    }
-  } else { let (vs, cut) = values_in(n, slots); vs }
-
--- Run a queue of bounded tasks round robin until every one has finished: their values, in the
--- order they were queued.
-fn run_all[A]<'d>(q: QueueIn[A]<'d>) -> List[A] =
-  let (n, s) = q;
-  let slots = rev_in(n, s);
-  st <- return (!thunkv fun (p : (1 + !U (i32 * SlotsIn[A]<'d> -o F List[A])) * (i32 * SlotsIn[A]<'d>)) ->
-    let (go, a) = p; let (n, slots) = a; turn_all(n, slots, go));
-  f <- return unbang unbounded_fix[i32 * SlotsIn[A]<'d>, F List[A]];
-  a <- return (st, (n, slots));
-  force f a
-
 main -> List[i32] * i32 =
   let cfg = alloc((10, 1));
   let d = alloc(());
@@ -56,7 +30,7 @@ main -> List[i32] * i32 =
       let q = queue_in[i32]();
       let q = push_in(q, with spawn_in { worker(c1, 1, 3) });
       let q = push_in(q, with spawn_in { worker(c2, 4, 2) });
-      run_all(q) };
+      run_all_in(q) };
     (d, totals) };
   let _ = free(d);
   let (scale, offset) = free(cfg);

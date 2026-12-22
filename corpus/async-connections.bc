@@ -1,0 +1,74 @@
+-- A line server (`run_tasks`, `lib/async.bc`; SPEC §20, §34): several connections multiplexed on
+-- standard input, each a task that waits for its own bytes, all sharing one configuration `main`
+-- lends once. The input is a sequence of pairs, a connection's digit and one byte for it. On
+-- connection `0` the byte is the digit of a connection that opens, for which the listener starts a
+-- task. A connection keeps the line it is reading, an owned string, across its waits; it answers a
+-- whole line at once with its digit, the configuration's mark and the line, and an empty line
+-- closes it. So does a line longer than the configuration allows, answered as far as it was read.
+--
+-- The server runs until the input ends, where the tasks still waiting are cancelled and the line
+-- one of them was reading is freed.
+--
+-- Input: connections 1 and 2 open and send `hi` and `yo` interleaved; 1 closes; 2 sends `four`, then
+-- `again`, which is longer than 4 bytes; a byte comes for connection 7, which is not open; 3 opens,
+-- and the input ends in the middle of its line.
+--
+-- Answer: `1>hi`, `2>yo`, `2>four`, `2>again`, each on its line, then `2` tasks left, the listener
+-- and 3; `live 0`.
+include async
+include textio
+
+-- The longest line, and the mark in front of an answer.
+type Config = i32 * u8
+
+-- One line of connection `id`, then a task for the next one.
+fn connection<'r>(cfg: imm 'r Config, id: i32) -> 1 with Sched[i32, u8, i32, string] =
+  let (longest, mark) = *cfg;
+  let (line, _) = push_byte(string_new(16), to_u8(id + 48));
+  let (line, _) = push_byte(line, mark);
+  let mut line = line;
+  let mut n = 0;
+  let mut ended = false;
+  for _ in 0..longest + 1 {
+    let b = wait(id);
+    if b == b'\n' { ended = true; break } else { () };
+    let (l, _) = push_byte(line, b);
+    line = l;
+    n = n + 1
+  };
+  if n > 0 {
+    let (l, _) = push_byte(line, b'\n');
+    emit(l);
+    if ended { start(id) } else { () }
+  } else { () }
+
+-- Each byte on connection `0` opens a connection.
+fn listener() -> 1 with Sched[i32, u8, i32, string] =
+  let b = wait(0);
+  start(to_i32(b) - 48);
+  start(0)
+
+type State<'r, 'i, 'o> = imm 'r Config * (mut 'i input * mut 'o output)
+
+main -> i32 =
+  let cfg = alloc((4, b'>'));
+  let left = borrow imm cfg { 'r, c -> borrow mut stdin { 'i, i -> borrow mut stdout { 'o, o ->
+    let (_, left) = run_tasks[State<'r, 'i, 'o>, i32, u8, i32, string]((c, (i, o)), cons(0, nil()),
+      !{ s ->
+        let (c, (i, o)) = s;
+        let (i, id) = read_byte(i);
+        let (i, b) = read_byte(i);
+        ((c, (i, o)), match id {
+          inl id -> match b { inl b -> inl (to_i32(id) - 48, b) | inr u -> inr () }
+        | inr u -> inr () }) },
+      !{ (s, id) ->
+        let (c, io) = s;
+        let (mine, c) = copy['r, Config] c;
+        ((c, io), with task { if id == 0 { listener() } else { connection(mine, id) } }) },
+      !{ (s, line) ->
+        let (c, (i, o)) = s;
+        let o = borrow imm line { v -> write_all(o, v) };
+        (c, (i, o)) });
+    left } } };
+  let _ = free(cfg);
+  left

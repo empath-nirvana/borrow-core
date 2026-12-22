@@ -1,147 +1,47 @@
--- An event loop (SPEC §20, `unbounded_fix`; §34): each task waits for the next event addressed to
--- it, and the loop sleeps until some event arrives, then wakes the tasks it is for and no other.
--- The events are the bytes of standard input. The tasks share a configuration `main` lends once,
--- and the loop holds the input and the output, so the whole loop runs inside three borrows. It has
--- no limit: it ends when no task is left, or at the end of the input, where what is left is
--- cancelled.
+-- An event loop (`run_tasks`, `lib/async.bc`; SPEC §20, §34): each task waits for the next event
+-- addressed to it, and the scheduler sleeps until some event arrives, then wakes the tasks it is
+-- for and no other. The events are the bytes of standard input. The tasks share a configuration
+-- `main` lends once, and the scheduler holds the input and the output, so the whole run is inside
+-- three borrows. It has no limit: it ends when no task is left, or at the end of the input, where
+-- what is left is cancelled.
 --
 -- Input `zxzyx`. `A` waits for `x` then `y`, `B` for `z` twice, `C` for `y` then `x`; each prints
 -- its letter as it finishes, so the order is the events', not the order they were started in.
 --
 -- Answer: `BAC`, then `0` tasks left; `live 0`.
-include list
+include async
 include io
 
--- A task waits for the next event addressed to it: `wait(b)` returns once the byte `b` arrives.
-effect Event { ctl wait(b: i32) }
-
--- A waiting task: what it waits for, and the rest of it. Its step: its value, or a wait again.
-type Rest[A]<'d> = box 'd U (nu X. F (A + (i32 * box 'd U X)) & F 1)
-type Step[A]<'d> = A + (i32 * Rest[A]<'d>)
-
-handler events[A]<'d>: Event, A -> Step[A]<'d> = {
-  return(v) = inl v;
-  wait(b, k) = inr (b, boxed['d] (thunkv nu_in <
-    kk <- return (unbox k); u <- return (); s <- (force kk).1 u; return s,
-    kk <- return (unbox k); (force kk).2 >))
-}
-
-fn wake[A]<'d>(t: Rest[A]<'d>) -> Step[A]<'d> = g <- return (unbox t); (nu_out (force g)).1
-fn drop_task[A]<'d>(t: Rest[A]<'d>) -> 1 = g <- return (unbox t); (nu_out (force g)).2
-
-type Waiting<'d> = mu X. 1 + ((i32 * Rest[i32]<'d>) * X)
-
--- Give the event `e` to every task waiting for it. A task that finishes prints its value's byte
--- at once. The others are not touched. Answers the tasks still waiting and how many.
-fn deliver<'d, 'o>(n: i32, ts: Waiting<'d>, e: i32, o: mut 'o output)
-    -> (Waiting<'d> * i32) * mut 'o output =
-  let mut cur = ts;
-  let mut acc = (roll inl () : Waiting<'d>);
-  let mut left = 0;
-  let mut out = o;
-  for _ in 0..n {
-    match unroll cur {
-      inl u -> cur = (roll inl () : Waiting<'d>)
-    | inr (t, r) ->
-        cur = r;
-        let (b, k) = t;
-        if b == e {
-          match wake(k) {
-            inl v -> out = write_byte(out, to_u8(v))
-          | inr w -> acc = (roll inr (w, acc) : Waiting<'d>); left = left + 1
-          }
-        } else { acc = (roll inr ((b, k), acc) : Waiting<'d>); left = left + 1 }
-    }
-  };
-  match unroll cur { inl u -> ((acc, left), out) | inr (x, r) -> ((acc, left), out) }
-
-fn drop_all<'d>(n: i32, ts: Waiting<'d>) -> 1 =
-  let mut cur = ts;
-  for _ in 0..n {
-    match unroll cur {
-      inl u -> cur = (roll inl () : Waiting<'d>)
-    | inr (t, r) -> cur = r; let (b, k) = t; drop_task(k)
-    }
-  };
-  match unroll cur { inl u -> () | inr (x, r) -> () }
-
-type Io<'i, 'o> = mut 'i input * mut 'o output
-type S<'d, 'i, 'o> = i32 * (Waiting<'d> * Io<'i, 'o>)
-
--- One turn: sleep until some event arrives, then wake whoever it is for.
-fn turn<'d, 'i, 'o>(s: S<'d, 'i, 'o>, go: 1 + !U (S<'d, 'i, 'o> -o F (i32 * Io<'i, 'o>))) -> i32 * Io<'i, 'o> =
-  let (n, (ts, (i, o))) = s;
-  if n == 0 { let u = drop_all(0, ts); (0, (i, o)) } else {
-    let (i, got) = read_byte(i);
-    match got {
-      inr u -> let u = drop_all(n, ts); (n, (i, o))
-    | inl b ->
-        let ((ts, n), o) = deliver(n, ts, to_i32(b), o);
-        match go {
-          inl u -> let u = drop_all(n, ts); (n, (i, o))
-        | inr g -> g2 <- return unbang g; a <- return (n, (ts, (i, o))); force g2 a
-        }
-    }
-  }
-
-fn event_loop<'d, 'i, 'o>(n: i32, ts: Waiting<'d>, io: Io<'i, 'o>) -> i32 * Io<'i, 'o> =
-  s <- return (!thunkv fun (p : (1 + !U (S<'d, 'i, 'o> -o F (i32 * Io<'i, 'o>))) * S<'d, 'i, 'o>) ->
-    let (go, st) = p; turn(st, go));
-  f <- return unbang unbounded_fix[S<'d, 'i, 'o>, F (i32 * Io<'i, 'o>)];
-  a <- return (s, (n, (ts, io)));
-  force f a
+-- A task's letter, and the two bytes it waits for.
+type Job = i32 * (u8 * u8)
 
 -- A task that reads the shared configuration before and after waiting for two events in turn.
-fn job<'r>(c: imm 'r i32, letter: i32, first: i32, second: i32) -> i32 with Event =
+fn job<'r>(c: imm 'r i32, j: Job) -> 1 with Sched[u8, 1, Job, u8] =
+  let (letter, (first, second)) = j;
   let (c1, c2) = copy['r, i32] c;
   let a = *c1;
   wait(first);
   wait(second);
-  letter + *c2 - a
+  emit(to_u8(letter + *c2 - a))
 
-fn start<'d>(s: Step[i32]<'d>, q: i32 * Waiting<'d>) -> i32 * Waiting<'d> =
-  let (n, ts) = q;
-  match s { inl v -> (n, ts) | inr w -> (n + 1, (roll inr (w, ts) : Waiting<'d>)) }
-
-fn with_tasks<'r, 'i, 'o>(d: ref 1, c: imm 'r i32, io: Io<'i, 'o>) -> ref 1 * (i32 * Io<'i, 'o>) =
-  let r = borrow mut d { 'd, e ->
-    let (c1, c0) = copy['r, i32] c;
-    let (c2, c3) = copy['r, i32] c0;
-    let q = (0, (roll inl () : Waiting<'d>));
-    let q = start(with events { job(c1, 65, 120, 121) }, q);
-    let q = start(with events { job(c2, 66, 122, 122) }, q);
-    let q = start(with events { job(c3, 67, 121, 120) }, q);
-    let (n, ts) = q;
-    event_loop(n, ts, io) };
-  (d, r)
-
-fn with_out<'r, 'i>(o: ref output, d: ref 1, c: imm 'r i32, i: mut 'i input) -> ref output * (mut 'i input * (ref 1 * i32)) =
-  let r = borrow mut o { 'o, m ->
-    let (d, r) = with_tasks(d, c, (i, m));
-    let (n, io) = r;
-    let (i, m) = io;
-    let _ = m;
-    (i, (d, n)) };
-  (o, r)
-
-fn with_in<'r>(i: ref input, o: ref output, d: ref 1, c: imm 'r i32) -> ref input * (ref output * (ref 1 * i32)) =
-  let r = borrow mut i { 'i, m ->
-    let (o, r) = with_out(o, d, c, m);
-    let (m, r) = r;
-    let _ = m;
-    (o, r) };
-  (i, r)
-
-fn serve(i: ref input, o: ref output) -> ref input * (ref output * i32) =
-  let cfg = alloc(7);
-  let (i, r) = borrow imm cfg { 'r, c -> with_in(i, o, alloc(()), c) };
-  let (o, r) = r;
-  let (d, n) = r;
-  let _ = free(d);
-  let _ = free(cfg);
-  (i, (o, n))
+-- What the scheduler's own code needs: the configuration, which each task gets a copy of, the
+-- input the events come from and the output.
+type State<'r, 'i, 'o> = imm 'r i32 * (mut 'i input * mut 'o output)
 
 main -> i32 =
-  let (stdin, r) = serve(stdin, stdout);
-  let (stdout, n) = r;
-  n
+  let cfg = alloc(7);
+  let jobs = cons((65, (b'x', b'y')), cons((66, (b'z', b'z')), cons((67, (b'y', b'x')), nil())));
+  let left = borrow imm cfg { 'r, c -> borrow mut stdin { 'i, i -> borrow mut stdout { 'o, o ->
+    let (_, left) = run_tasks[State<'r, 'i, 'o>, u8, 1, Job, u8]((c, (i, o)), jobs,
+      !{ s ->
+        let (c, (i, o)) = s;
+        let (i, b) = read_byte(i);
+        ((c, (i, o)), match b { inl b -> inl (b, ()) | inr u -> inr () }) },
+      !{ (s, j) ->
+        let (c, io) = s;
+        let (mine, c) = copy['r, i32] c;
+        ((c, io), with task { job(mine, j) }) },
+      !{ (s, x) -> let (c, (i, o)) = s; (c, (i, write_byte(o, x))) });
+    left } } };
+  let _ = free(cfg);
+  left
