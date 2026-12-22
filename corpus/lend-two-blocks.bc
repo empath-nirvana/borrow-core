@@ -1,0 +1,13 @@
+-- A call that reads two places, each lent by a borrow block of its own around it (SPEC §18). The two
+-- parameters have a lifetime each. `corpus/reject/lend-two-shared.bc` lends both with `&`.
+--
+-- Answer: `(3, 5)`, the length of each; `live 0`.
+include slice
+
+fn lengths<'a, 'b>(x: array_imm 'a i32, y: array_imm 'b i32) -> i32 * i32 = (len(x), len(y))
+
+main -> i32 * i32 =
+  let a = array_new[i32](3, !{ i -> i });
+  let b = array_new[i32](5, !{ i -> i });
+  let n = borrow imm a { x -> borrow imm b { y -> lengths(x, y) } };
+  n
