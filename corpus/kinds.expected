@@ -46,6 +46,12 @@ corpus/async-logged.bc 1.0 cancellable stored: machine: a path of the clause doe
 corpus/async-logged.bc 1.1 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-logged.bc 3.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-logged.bc 3.1 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-loop-stack.bc 3.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-loop-stack.bc 3.1 cancellable tail: -; agree
+corpus/async-loop-stack.bc 2.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-loop-stack.bc 2.1 cancellable tail: -; agree
+corpus/async-loop-stack.bc 1.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
+corpus/async-loop-stack.bc 1.1 cancellable tail: -; agree
 corpus/async-map.bc 3.0 cancellable abortive: branch; agree
 corpus/async-map.bc 1.0 cancellable stored: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/async-map.bc 1.1 cancellable tail: -; agree

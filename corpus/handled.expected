@@ -128,6 +128,16 @@ corpus/async-logged.bc 2.0 abortive: branch; condition 2 holds; -
 corpus/async-logged.bc 3.0 stored: machine; condition 2 holds; -
 corpus/async-logged.bc 3.1 stored: machine; condition 2 holds; -
 corpus/async-logged.bc 4.0 abortive: branch; condition 2 holds; -
+corpus/async-loop-stack.bc flows [0, 1, 2, 3, 4294967295]; main [1, 2, 3]
+corpus/async-loop-stack.bc 32:19: handle 3: inside []; row []; ops 3.0 stored, 3.1 tail; names 3.0 [], 3.1 []; condition 2 holds
+corpus/async-loop-stack.bc 33:19: handle 2: inside []; row []; ops 2.0 stored, 2.1 tail; names 2.0 [], 2.1 []; condition 2 holds
+corpus/async-loop-stack.bc 34:19: handle 1: inside []; row []; ops 1.0 stored, 1.1 tail; names 1.0 [], 1.1 []; condition 2 holds
+corpus/async-loop-stack.bc 3.0 stored: machine; condition 2 holds; -
+corpus/async-loop-stack.bc 3.1 tail: -; condition 2 holds; -
+corpus/async-loop-stack.bc 2.0 stored: machine; condition 2 holds; -
+corpus/async-loop-stack.bc 2.1 tail: -; condition 2 holds; -
+corpus/async-loop-stack.bc 1.0 stored: machine; condition 2 holds; -
+corpus/async-loop-stack.bc 1.1 tail: -; condition 2 holds; -
 corpus/async-map.bc flows [0, 1, 2, 4294967295], finaliser; main [1, 2, 3], finaliser
 corpus/async-map.bc 29:14: handle 3: inside []; row []; ops 3.0 abortive; names 3.0 []; condition 2 holds
 corpus/async-map.bc 31:19: handle 1: inside [2], finaliser; row []; ops 1.0 stored, 1.1 tail; names 1.0 [], 1.1 []; condition 2 holds

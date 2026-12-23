@@ -27,6 +27,7 @@ async-cancel 8 0 0 133 130 6 # the slots an array resumed in place (§52): no li
 async-events-unbounded 10 0 0 162 148 0
 async-lend-slots 10 0 0 279 267 16 # the slots an array resumed in place (§52): no list node per await; a bounds check per slot visit, which no checked fact removes; the fill and the moves into and out of slots of a task held by value
 async-logged 15 0 0 177 159 0
+async-loop-stack 10 6 0 675 666 18
 async-map 21 0 0 243 220 10 # the slots an array resumed in place (§52): no list node per await; a bounds check per slot visit, which no checked fact removes; the fill and the moves into and out of slots of a task held by value
 async-mapreduce 25 0 1 459 405 30 # the slots an array resumed in place (§52): no list node per await; a bounds check per slot visit, which no checked fact removes; the fill and the moves into and out of slots of a task held by value; the recursion's frames on its task's stack, κ in the stack's region
 async-r1-cancel 4 0 0 5 5 0

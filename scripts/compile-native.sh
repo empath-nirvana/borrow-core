@@ -20,7 +20,8 @@
 #     interpreter's host (`flatHost`) answers (`bcc hostops`, Backend/Native/Tests.lean).
 #   * Loops of tail calls run in constant stack: in a stack of 64 KiB, a generated loop of 10^8
 #     turns, the kernel program loop-tail and corpus/deep-list.bc (owned folds by pointer
-#     reversal, SPEC §67).
+#     reversal, SPEC §67); on Backend2, corpus/async-loop-stack.bc (loops in a task that may wait,
+#     SPEC §49).
 #
 #     scripts/compile-native.sh [--backend old|new] [file.bc…]
 #                                            every check, or the corpus programs named only
@@ -167,6 +168,15 @@ serial() {
       echo "corpus/deep-list.bc: native in a stack of 64 KiB fails: $(head -3 "$tmp/err")"; bad=$((bad + 1))
     fi
     ;;
+  # Loops in a task that may wait at any turn (SPEC §49, *Tail calls*), 20000 turns each.
+  async-loop-stack)
+    if BC_STACK=65536 "$bcc" run --backend new --native corpus/async-loop-stack.bc < /dev/null > "$tmp/out" 2> "$tmp/err" &&
+        cmp -s "$tmp/out" corpus/async-loop-stack.out; then
+      echo "corpus/async-loop-stack.bc: native in a stack of 64 KiB"
+    else
+      echo "corpus/async-loop-stack.bc: native in a stack of 64 KiB fails: $(head -3 "$tmp/err")"; bad=$((bad + 1))
+    fi
+    ;;
   # A Json 10^6 levels deep freed by the in-place consume (SPEC §77) in a stack of 16 KiB: its
   # answer is the depth, and `live 0`.
   json-drop-deep)
@@ -204,9 +214,9 @@ if [ "$named" = 0 ]; then
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp" "$skipdir" "$NATIVE_RUNS"' EXIT
   export -f serial
-  export PAR_COLLECT=$tmp PAR_CACHE_DEPS="files:$(echo corpus/{div-unhandled,deep-list,json-drop-deep,io-cat,io-task,async-borrow,float-arith}.* lean-toolchain lakefile.toml lake-manifest.json)"
+  export PAR_COLLECT=$tmp PAR_CACHE_DEPS="files:$(echo corpus/{div-unhandled,deep-list,async-loop-stack,json-drop-deep,io-cat,io-task,async-borrow,float-arith}.* lean-toolchain lakefile.toml lake-manifest.json)"
   parts=(kernels hostops lake-env tailcalls loop-tail deep-list)
-  [ "$backend" = new ] && parts+=(json-drop-deep)
+  [ "$backend" = new ] && parts+=(async-loop-stack json-drop-deep)
   [ "$(uname)" = Darwin ] && parts+=(weak)
   PAR_CACHE=${PAR_CACHE:+compile-native-serial backend=$backend} par serial "${parts[@]}"
   # A part that stopped before counting (a command failed under `set -e`) counts one failure.

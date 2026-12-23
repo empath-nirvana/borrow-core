@@ -249,6 +249,9 @@ structure CState where
   /-- The calls in tail position made points: each one's function, its parameter (the callee's
   outcome), the callee's outcome and its machine (an index of `done`). -/
   tailSites : Array (Nat × Var × OutInfo × Nat) := #[]
+  /-- The functions of the calls in tail position that pass their callee's outcome on and whose
+  sites are not yet rewritten (`passOn`). -/
+  passed : Std.HashSet Nat := {}
   /-- While a stored-continuation site's clauses are converted: the closure types of its answer
   and its task body's key (SPEC §49). -/
   siteMerge : Option (List LTy × String) := none
@@ -1779,6 +1782,7 @@ def finishMachineN : Nat → OutInfo → Tm → CM Tm
       if wrapper then
         readFact "machine:tail call"
         setFn fn { name := "tail", params := [oP], body := .var oP, ret := F.ty }
+        modify fun s => { s with passed := s.passed.insert fn }
       else
         let body ← stepTm F [] [] oP M fn
         readFact "machine:call point"
@@ -4974,6 +4978,29 @@ def convMain (exts : List Ext) (ctx : List (VTy × Bool)) (t : TExpr) (C : CTy)
     else pure (Tm.letv r body (.var r), mT)
   return (binds.foldl (fun t f => f t) (pre tm), resT)
 
+/-- `t` with each call point `let o = e; f(o)` whose `f` is in `passed` made `e`. `pointKN` binds
+the callee's outcome before it is known whether the machine passes it on; once it does, `f`
+answers its argument, and the callee's call must be the last thing the caller does: bound and
+handed to `f` it would keep the caller's frame. -/
+def passOn (passed : Std.HashSet Nat) : Tm → Tm
+  | .letv x e b =>
+    let e' := passOn passed e
+    match b with
+    | .call f [y] => if x == y && passed.contains f then e' else .letv x e' b
+    | _ => .letv x e' (passOn passed b)
+  | .letpair x y p b => .letpair x y p (passOn passed b)
+  | .case s x b₁ y b₂ => .case s x (passOn passed b₁) y (passOn passed b₂)
+  | .copy r x x' b => .copy r x x' (passOn passed b)
+  | .consume r x b => .consume r x (passOn passed b)
+  | .abandon r x b => .abandon r x (passOn passed b)
+  | t => t
+
+/-- The state with the sites of its `passed` calls rewritten in every function (`passOn`). `main` is
+entered once, so no loop runs through a site in it. -/
+def passSites (s : CState) : CState :=
+  if s.passed.isEmpty then s else
+    { s with fns := s.fns.map fun f => { f with body := passOn s.passed f.body }, passed := {} }
+
 /-- **Loops of tail calls** (SPEC §49): each call in tail position made a point whose callee's
 outcome may hold the machine's own suspended computation (`loop`, read off the layouts'
 classes) passes its callee's outcome on instead: the call closes a loop of tail calls through the
@@ -4987,7 +5014,9 @@ def tailPass (s : CState) (loop : Nat × Var × OutInfo × Nat → Bool) : Excep
         let oP ← fresh M.ty
         readFact "machine:tail call"
         setFn fn { name := "tail", params := [oP], body := .var oP, ret := M.ty }
+        modify fun s => { s with passed := s.passed.insert fn }
   let ((), s') ← act.run s
+  let s' := passSites s'
   return ({ fns := s'.fns, codes := s'.codes, main := default, mainTy := default, ty := s'.ty,
             data := s'.data, statics := s'.statics, lits := s'.lits, consumeFns := s'.consumeFns }, s')
 
@@ -5077,6 +5106,7 @@ def convertProg (exts : List Ext) (ctx : List (VTy × Bool)) (t : TExpr) (C : CT
     Except String (Prog × CState) := do
   let ((m, mT), s) ← (convMain exts ctx t C arg loops).run
     { census, direct, mach, threaded, stacked, classes, fd, fdSlots }
+  let s := passSites s
   return ({ fns := s.fns, codes := s.codes, main := m, mainTy := mT, ty := s.ty, data := s.data,
             statics := s.statics, lits := s.lits, consumeFns := s.consumeFns }, s)
 
