@@ -184,6 +184,7 @@ gen-raise-take 17 0 0 51 51 0 # the 17 list cells of the two inputs; each closed
 gen-raise-unused 24 0 0 72 72 0 # the list cells of the inputs
 gen-raise-with 4 12 0 12 12 0 # the handlers' state cells and the lists; their resumptions and the suspended source's continuation are called indirectly
 gen-raise-zip 21 0 0 63 63 0 # the 7 list cells of each of the three inputs
+generic-borrow-callback 3 0 0 8 4 0
 handle-arm-releases 2 0 0 13 13 13
 if-match-argument 0 0 0 0 0 0
 infer-local-from-call 4 0 0 16 16 0

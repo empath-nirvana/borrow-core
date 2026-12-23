@@ -3138,6 +3138,14 @@ def calleeTy (c : TCx) : Val → Option VTy
   | .unbang _ f | .inst _ f _ => calleeTy c f
   | _ => none
 
+/-- The instance `f` of a template at the lifetimes `extras` of its type arguments (`makeInst`):
+`(unbang f)['ℓ₁]…`, of the template's own type, `!` included.  `[spec §15]` -/
+def instAt (c : TCx) (sp : Span) (f : Val) (extras : List BoCa.Lifetime.LifeVar) : DM Val := do
+  if extras.isEmpty then return f
+  let mut g : Val := .unbang f.span f
+  for v in extras do g := .inst sp g (← c.surfaceL sp (.var v))
+  return g
+
 /-- A callee: a template, with its type arguments when written; a core `def` with type
 parameters; or any function, elaborated, with the written type of the `def` it names. -/
 inductive Head where
@@ -4449,17 +4457,11 @@ def surfV : Nat → TCx → Option CVTy → Val → DM Val
         -- A `poly` family at a written type: its case's instance.  `[spec §36]`
         let some T := c.elabV Ta | throw ⟨sp, s!"the type argument of `{h}` does not elaborate here"⟩
         let (nm, extras) ← polyInst n c sp h T
-        if extras.isEmpty then return .var sp nm
-        let mut g : Val := .unbang sp (.var sp nm)
-        for v in extras do g := .inst sp g (← c.surfaceL sp (.var v))
-        return g
+        return ← instAt c sp (.var sp nm) extras
       match (← get).templates.find? (fun | .def_ _ m _ _ _ _ => m.name == h | _ => false) with
       | some t => do
         let (nm, extras) ← makeInst n c sp t #[c.elabV Ta] none
-        if extras.isEmpty then pure (.var sp nm) else
-          let mut g : Val := .unbang sp (.var sp nm)
-          for v in extras do g := .inst sp g (← c.surfaceL sp (.var v))
-          pure g
+        instAt c sp (.var sp nm) extras
       | none =>
         let src := h ++ "_src"
         match (← get).templates.find? (fun | .def_ _ m _ _ _ _ => m.name == src | _ => false) with
@@ -4472,11 +4474,7 @@ def surfV : Nat → TCx → Option CVTy → Val → DM Val
       match (← get).templates.find? (fun | .def_ _ m _ _ _ _ => m.name == h | _ => false) with
       | some t => do
         let (nm, extras) ← makeInst n c sp t (args.map c.elabV).toArray none
-        if extras.isEmpty then pure (.var sp nm) else
-          -- The instance's own lifetimes at the call's.
-          let mut g : Val := .unbang sp (.var sp nm)
-          for v in extras do g := .inst sp g (← c.surfaceL sp (.var v))
-          pure g
+        instAt c sp (.var sp nm) extras
       | none =>
         -- The machine of a generic recursive group at written type arguments: the machine of the
         -- instance of its source (`deepCopy`, `recMachine`).
@@ -5947,8 +5945,9 @@ where
 /-- The instance of the template `t` at the type arguments `σ` (one per type parameter, each
 known): its name, made and elaborated on first use, and the lifetimes of the call that it takes
 first. A type argument with lifetimes (a view, `array_imm 'x u8`) makes an instance with a
-lifetime parameter of its own for each, outside the template's: `!(all 'io_q0 < top. …)`, and a
-call instantiates them at the call's lifetimes.  `[spec §15]` -/
+lifetime parameter of its own for each, outside the template's type and its `!`: a template of type
+`!X` makes `!(all 'io_q0 < top. !X)`, and a use instantiates them at its own lifetimes (`instAt`),
+which answers the `!X`: an instance is as persistent as its template.  `[spec §15]` -/
 def makeInst : Nat → TCx → Span → Decl → Array (Option CVTy) → Option (List String) →
     DM (String × List BoCa.Lifetime.LifeVar)
   | 0, _, sp, _, _, _ => throw ⟨sp, "instantiation of generic functions does not terminate"⟩
@@ -6006,9 +6005,12 @@ def makeInst : Nat → TCx → Span → Decl → Array (Option CVTy) → Option 
     let (A', V') ← if extras.isEmpty then pure (A₁, V₁) else
       match A₁, V₁ with
       | .bang asp X, .bangThunkv vsp N =>
-        pure (VTy.bang asp (binders.foldr (fun b X => .all asp b (.top asp) X) X),
-          Val.bangThunkv vsp (binders.foldr
-            (fun b N => .lamL vsp b (.top vsp) (.ret vsp (.thunkv vsp N))) N))
+        let (T, W) := binders.foldr (fun b (T, W) => (VTy.all asp b (.top asp) T,
+            Val.thunkv vsp (.lamL vsp b (.top vsp) (.ret vsp W))))
+          (VTy.bang asp X, Val.bangThunkv vsp N)
+        match W with
+        | .thunkv _ M => pure (VTy.bang asp T, Val.bangThunkv vsp M)
+        | _ => throw ⟨sp, "internal error: an instance's lifetimes"⟩
       | _, _ => throw ⟨sp, s!"`{tn.name}` is instantiated at a type with a lifetime, and is " ++
           "not a function: a generic function is instantiated at types without one"⟩
     let inst := Decl.def_ tsp ⟨name, tn.span⟩ [] A' V' mk'
@@ -6076,9 +6078,9 @@ def genericCall : Nat → TCx → Span → Option CVTy → Val → Val → Optio
     -- arguments below), called as a function of its own.  `[spec §36]`
     let polyRun (T : CVTy) : DM (Option Val) := do
       let fam := (genericCallee f).map (·.1) |>.getD ""
-      let (nm, _) ← polyInst n c sp fam T
+      let (nm, extras) ← polyInst n c sp fam T
       let c' ← refresh c
-      some <$> surfV n c' exp (.app sp (.var f.span nm) W)
+      some <$> surfV n c' exp (.app sp (← instAt c' sp (.var f.span nm) extras) W)
     let famOf : Option String := match head with
       | .tmpl (.def_ _ tn _ _ _ _) _ => if st.polys.isFam tn.name then some tn.name else none
       | _ => none
@@ -6259,12 +6261,10 @@ def genericCall : Nat → TCx → Span → Option CVTy → Val → Val → Optio
             s!"here: write it, `{writeLives fname}"⟩
         m := { m with life := (v, leastOfDom c.Δ) :: m.life }
     -- The callee at its type arguments.
-    let mut extras : List BoCa.Lifetime.LifeVar := []
     let base ← match head with
       | .tmpl t _ => do
-        let (nm, ex) ← makeInst n c sp t m.ty none
-        extras := ex
-        pure (Val.var f.span nm)
+        let (nm, extras) ← makeInst n c sp t m.ty none
+        instAt c sp (.var f.span nm) extras
       | .gdef h tps _ => do
         let mut ts : List VTy := []
         for (x, t) in tps.zip m.ty.toList do
@@ -6285,10 +6285,8 @@ def genericCall : Nat → TCx → Span → Option CVTy → Val → Val → Optio
         | some (_, _, .fam (.mut ..)) | some (_, _, .fam (.imm ..)) => true
         | _ => false
       if atBorrow then
-        -- The lifetimes the callee is applied at: the instance's own (`makeInst`), then its
-        -- parameters', the lent one's left to the lend.
-        let apps := extras.map (fun v => some (BoCa.Lifetime.Life.var v)) ++
-          sig.binders.map fun (v, _) => m.life.lookup v
+        -- The lifetimes the callee's parameters are applied at, the lent one's left to the lend.
+        let apps := sig.binders.map fun (v, _) => m.life.lookup v
         match ← lendCall c sp base (argOf W argsL) (some apps) with
         | some V => return some V
         | none =>
@@ -6296,8 +6294,6 @@ def genericCall : Nat → TCx → Span → Option CVTy → Val → Val → Optio
           throw ⟨sp, s!"the lend in this call of `{(fname.splitOn "__").headD fname}` is not at " ++
             "a borrow parameter"⟩
     let mut g := if sig.bang then Val.unbang f.span base else base
-    -- An instance at types with lifetimes takes the call's lifetimes first (`makeInst`).
-    for v in extras do g := .inst sp g (← c.surfaceL sp (.var v))
     for (v, _) in sig.binders do
       let some l := m.life.lookup v | throw ⟨sp, "internal error: a lifetime parameter"⟩
       g := .inst sp g (← c.surfaceL sp l)
