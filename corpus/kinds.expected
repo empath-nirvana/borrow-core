@@ -632,6 +632,7 @@ corpus/gen-value.bc 3.0 cancellable stored,tail: machine: a path of the clause d
 corpus/gen-value.bc 2.0 cancellable tail: direct; agree
 corpus/gen-value.bc 4.0 cancellable resume-or-cancel,tail: machine: a path of the clause does not end in one resume in tail position; agree
 corpus/gen-value.bc 1.0 cancellable tail: direct; agree
+corpus/generic-borrow-callback.bc 1.0 cancellable abortive: branch; agree
 corpus/handle-arm-releases.bc 1.0 cancellable abortive: branch; agree
 corpus/hygiene-clause-global.bc 2.0 cancellable abortive: branch; agree
 corpus/hygiene-clause-global.bc 1.0 cancellable tail: direct; agree

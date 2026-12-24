@@ -1,0 +1,36 @@
+-- A generic function used at a borrow type is as persistent as it is at any other type: its
+-- instance takes the borrow's lifetime first and then is the `!` function the template is (SPEC
+-- §15), so it can be passed where a `!` function is asked for, and can call itself (§20, whose
+-- fixed point asks for a `!` generator).
+--
+-- `callback` passes `keep` at `imm 'a i32` to `twice`; `recurse` calls `go`, which calls itself, at
+-- `imm 'a i32`; `both` passes the recursive `go` as a callback, at a pair of borrows with two
+-- lifetimes.
+--
+-- Answer: 5 + 5 + (5 + 7) = 22. `live 0`.
+
+include rec
+
+fn keep[A](n: i32, m: A) -> A = m
+fn go[A](n: i32, m: A) -> A with Exhausted = if n == 0 { m } else { go(n - 1, m) }
+fn twice[A](g: !(i32 * A => A), m: A) -> A = g(1, g(2, m))
+
+fn callback<'a>(m: imm 'a i32) -> i32 = let r = twice(keep[imm 'a i32], m); *r
+fn recurse<'a>(m: imm 'a i32) -> i32 with Exhausted = let r = go(3, m); *r
+fn both<'a, 'b>(m: imm 'a i32, k: imm 'b i32) -> i32 with Exhausted =
+  let (x, y) = twice(!{ (n, p) -> go(n, p) }, (m, k));
+  *x + *y
+
+fn beside<'a>(m: imm 'a i32) -> i32 with Exhausted =
+  let d = alloc(7);
+  let r = borrow imm d { w -> both(m, w) };
+  free(d);
+  r
+
+main -> i32 = with on_exhausted(!{ u -> 0 - 1 }) {
+  let a = 5;
+  let x = callback(&a);
+  let y = recurse(&a);
+  let z = beside(&a);
+  x + y + z
+}
