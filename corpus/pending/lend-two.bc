@@ -33,4 +33,4 @@ main -> i32 =
   emit(&sep, &mut stdout, 3);
   putb(&mut stdout, 10);
   free(sep)
--- now: 31:14: type mismatch: expected `ref output`, but this has type `imm 'io_lb31_3 i32`
+-- now: 31:19: this call lends `sep` and `stdout`: lending two places in one call is not provided. Lend `stdout` around the call with a borrow block

@@ -1,0 +1,14 @@
+-- expect: 13:23: this call lends `a` and `b`: lending two places in one call is not provided. Lend `b` around the call with a borrow block
+-- Two places lent in one call, at parameters of one lifetime: one borrow is opened around a call, so
+-- the second place has none (SPEC §18). `corpus/lend-two-blocks.bc` is the same call with a borrow
+-- block for each.
+include slice
+
+fn second<'a>(x: array_imm 'a i32, y: array_imm 'a i32) -> i32 = len(y)
+
+main -> i32 =
+  let a = array_new[i32](3, !{ i -> i });
+  let b = array_new[i32](5, !{ i -> i });
+  -- `len(b)` is 5; the call must not be built with `a` at both parameters.
+  let n = second(&a, &b);
+  n

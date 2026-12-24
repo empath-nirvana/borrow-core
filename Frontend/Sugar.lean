@@ -2379,10 +2379,11 @@ def lendParam : CVTy → Val → Option (Ident × Mode × CVTy)
   | .tensor P Q, .pair _ V W => (lendParam P V).orElse fun _ => lendParam Q W
   | _, _ => none
 
-/-- The argument with its lent place replaced by `y`. -/
-def replaceLend (y : String) : Val → Val
-  | .lend sp _ _ => .var sp y
-  | .pair sp V W => .pair sp (replaceLend y V) (replaceLend y W)
+/-- The argument with each lend of the place `x` replaced by `y`. A lend of another place is left as
+it is. -/
+def replaceLend (x y : String) : Val → Val
+  | .lend sp z m => if z.name == x then .var sp y else .lend sp z m
+  | .pair sp V W => .pair sp (replaceLend x y V) (replaceLend x y W)
   | V => V
 
 /-- An effectful call as the computation it is: `g <- return f; a <- return W; (force g) a`; the
@@ -2631,6 +2632,11 @@ def lendCallT (c : TCx) (sp : Span) (f W : Val)
     | none => return none
   if vs.isEmpty || (apps.isNone && unw.isNone && vs.length != 1) then return none
   let some (x, m, Px) := lendParam P W | return none
+  -- One borrow is opened around a call, so another place lent in it has none. (The same place lent
+  -- twice is one borrow used twice, for the checker to judge.)
+  if let some y := W.takeLends.2.find? (·.name != x.name) then
+    throw ⟨y.span, s!"this call lends `{x.name}` and `{y.name}`: lending two places in one call is " ++
+      s!"not provided. Lend `{y.name}` around the call with a borrow block"⟩
   -- With `unw` and no `apps`, a lifetime parameter other than the lent one is the lifetime of the
   -- borrow passed at a parameter `mut 'v A` or `imm 'v A` (a capability the call threads).
   let rec lifeArgs : CVTy → Val → List (BoCa.Lifetime.LifeVar × BoCa.Lifetime.Life)
@@ -2669,8 +2675,8 @@ def lendCallT (c : TCx) (sp : Span) (f W : Val)
   let f' := if bang then Val.unbang f.span f else f
   let applied (l : String) : Val := ls.foldl (fun g o => .inst sp g (o.getD (.var sp l))) f'
   let call (l mv : String) : Comp :=
-    if unw.isSome then effCallC sp (applied l) (replaceLend mv W)
-    else .ret sp (.app sp (applied l) (replaceLend mv W))
+    if unw.isSome then effCallC sp (applied l) (replaceLend x.name mv W)
+    else .ret sp (.app sp (applied l) (replaceLend x.name mv W))
   if fam then
     -- What the lend answers beside the array: as `lendSlice` takes the call's answer apart.
     let isView : CVTy → Bool

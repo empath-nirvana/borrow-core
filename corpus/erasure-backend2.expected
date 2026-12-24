@@ -213,6 +213,7 @@ kernel-poly-id erased handles 1 performs 0 raises 1 left 0 0
 kernel-recursive-yield erased handles 1 performs 0 raises 1 machines 1 suspends 1 left 0 0
 kernel-two-callees erased handles 0 performs 0 raises 0 machines 1 suspends 3 left 0 0
 kernel-two-callees-tail erased handles 1 performs 3 raises 0 left 0 0
+lend-two-blocks erased handles 0 performs 0 raises 0 left 0 0
 mut-after-unwind-exits erased handles 0 performs 0 raises 0 left 0 0
 mut-after-unwind-for-gen erased handles 0 performs 0 raises 0 machines 2 suspends 1 left 0 0
 mut-after-unwind-loop-in-n erased handles 0 performs 0 raises 0 left 0 0
