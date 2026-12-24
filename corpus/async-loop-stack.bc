@@ -1,0 +1,35 @@
+-- Loops in a task that may wait at any turn and rarely do: each turn that does not wait goes on to
+-- the next in the same stack, so a loop's length is not bounded by the stack (SPEC §49, *Tail
+-- calls*: a loop of tail calls through a suspension stays a loop).
+--
+-- `one` is a loop; `nested` has a loop inside a loop inside a loop; `stepped` calls a function that
+-- may wait, last in its turn. Each waits once, so the rest of the loop is also run from a resumed
+-- task. scripts/compile-native.sh runs it in a stack of 64 KiB, which a frame per turn would pass.
+--
+-- Answer: the list [20000, 40000, 20001]. `live 0`.
+
+include async
+
+fn wait_at(s: i32, n: i32) -> i32 with Async = if s == n { await(); s + 2 } else { s + 1 }
+
+fn one(n: i32) -> i32 with Async =
+  let mut s = 0;
+  for i in 0..n { if s == 5 { await() } else { () }; s = s + 1 };
+  s
+
+fn nested(n: i32) -> i32 with Async =
+  let mut s = 0;
+  for i in 0..n { for j in 0..2 { for k in 0..2 { if s == 7 { await() } else { () }; s = s + 1 } } };
+  s
+
+fn stepped(n: i32) -> i32 with Async =
+  let mut s = 0;
+  for i in 0..n { s = wait_at(s, 9) };
+  s
+
+main -> List[i32] =
+  let q = queue[i32]();
+  let q = push(q, with spawn { one(20000) });
+  let q = push(q, with spawn { nested(10000) });
+  let q = push(q, with spawn { stepped(20000) });
+  run_until_empty(q)
